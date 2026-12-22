@@ -13,6 +13,12 @@ test.describe("epidemic simulator", () => {
         await expect.poll(() => isPlaying(page)).toBe(true);
     });
 
+    test("the header names its authors, linking to their GitHub profiles", async ({ page }) => {
+        await page.goto("/");
+        await expect(page.getByRole("link", { name: "Victor Karaboychev" })).toHaveAttribute("href", "https://github.com/VictorKaraboychev");
+        await expect(page.getByRole("link", { name: "Ziyuan Zhang" })).toHaveAttribute("href", "https://github.com/Ziyuan-Zhang429");
+    });
+
     test("an unknown path opens the simulator, keeping nothing of the path", async ({ page }) => {
         await page.goto("/simulator?disease=measles");
         await expect(page.locator("[data-ready=true]")).toBeVisible();
