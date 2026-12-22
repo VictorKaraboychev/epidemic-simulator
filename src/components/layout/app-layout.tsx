@@ -5,6 +5,21 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 /** Where the code lives. */
 export const REPOSITORY_URL = "https://github.com/VictorKaraboychev/epidemic-simulator";
+/** The authors' GitHub profiles, linked from their names in the header. */
+const AUTHORS = {
+    victor: "https://github.com/VictorKaraboychev",
+    ziyuan: "https://github.com/Ziyuan-Zhang429",
+} as const;
+
+/** A name in the credit line, linking to its author's GitHub profile. */
+const authorLink = (href: string) => (chunks: React.ReactNode) => (
+    <a
+        href={href}
+        className="decoration-tertiary rounded-xs text-secondary underline underline-offset-2 outline-focus-ring transition duration-100 ease-linear hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+        {chunks}
+    </a>
+);
 
 const GitHubMark = (props: React.SVGProps<SVGSVGElement>) => (
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" {...props}>
@@ -27,7 +42,9 @@ export const AppLayout = () => {
                 {t("skipToContent")}
             </a>
             <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-secondary px-4 md:px-6">
-                <p className="truncate font-mono text-xs text-tertiary">{t("credit")}</p>
+                <p className="truncate font-mono text-xs text-tertiary">
+                    {t.rich("credit", { victor: authorLink(AUTHORS.victor), ziyuan: authorLink(AUTHORS.ziyuan) })}
+                </p>
                 <div className="flex items-center gap-1">
                     <ButtonUtility color="tertiary" size="sm" href={REPOSITORY_URL} target="_blank" rel="noopener" tooltip={t("source")} icon={GitHubMark} />
                     <ThemeToggle />
