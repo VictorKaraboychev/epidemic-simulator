@@ -1,0 +1,383 @@
+{
+    "meta": {
+        "title": "Epidemic simulator",
+        "description": "A stochastic epidemic on a contact network of up to a million people, with pathogens set from published estimates, every value cited."
+    },
+    "layout": {
+        "skipToContent": "Skip to content",
+        "switchToDark": "Switch to dark mode",
+        "switchToLight": "Switch to light mode",
+        "credit": "By Victor Karaboychev and Ziyuan Zhang",
+        "source": "Source code on GitHub"
+    },
+    "simulator": {
+        "title": "Play with an epidemic",
+        "description": "Every run is random. Pick a disease, tune the parameters and choose the initial infected, then press Play. Reset replays the same setup with new luck; with Auto run on, each finished run is followed by a new one on a freshly seeded network.",
+        "legend": "Current counts",
+        "day": "Day {day}",
+        "dayLabel": "Day",
+        "r0Label": "R₀",
+        "r0Description": "Basic reproduction number: expected secondary infections from one case in a fully susceptible network.",
+        "reLabel": "Rₑ",
+        "reDescription": "Effective reproduction number today: R₀ × the share of people who can still be infected (susceptible, or whose protection from infection or vaccination has lapsed). Below 1, the outbreak shrinks.",
+        "controls": {
+            "label": "Parameters",
+            "beta": "Daily transmission per contact",
+            "recoveryDays": "(infectious period if they recover)",
+            "deathDays": "(infectious period if they die)",
+            "contacts": "Nearest contacts per person",
+            "initialCases": "Initial infected",
+            "superspreaders": "Superspreading",
+            "superspreadersInfoLabel": "About superspreading",
+            "superspreadersInfo": "Most infected people infect few others while a few infect many (Lloyd-Smith et al., Nature 2005 [{source}]). With this on, each infected person's infectiousness is drawn from a gamma distribution whose dispersion k is the disease's published estimate (smaller k, more uneven), and people's contact numbers vary too, since how many others people meet differs widely (Mossong et al., PLoS Medicine 2008 [{contacts}]). R₀ stays the same, but more outbreaks fizzle out early and the rest grow in bursts. Halos mark people who infected five or more.",
+            "ifr": "Share who die",
+            "periods": "Periods",
+            "periodsInfo": "How long each stage of an infection lasts. Latent: infected but not yet infectious. Then infectious until they recover or die, most infectious early on: infectiousness halves every so many days over the infectious period, fitted so outbreaks have the published generation interval. Each pathogen sets them from published estimates.",
+            "periodsInfoLabel": "About {label}",
+            "recovers": "Recovers",
+            "dies": "Dies",
+            "dispersion": "Dispersion",
+            "dispersionSuffix": "k of individual infectiousness (smaller means more superspreading)",
+            "advanced": "Advanced",
+            "profileChartLabel": "An infection's course from exposure: latent, infectious, then recovered or died, with infectiousness by day; mean generation interval {mean}",
+            "profileMean": "generation interval {mean}",
+            "profileDays": "{days} days",
+            "profileCaption": "From exposure: the share of infected people at each stage by day (top; the infected band darker on the days they're most infectious), and how infectious the infectious are on average (bottom; level if it doesn't fade; dashed, the mean time to infecting someone).",
+            "fadesFlat": "Never",
+            "profileExposure": "Exposure",
+            "infectiousness": "Infectiousness",
+            "halfLife": "Half-life",
+            "halfLifeSuffix": "of infectiousness over the infectious period",
+            "fatality": "Fatality",
+            "fatalityShort": "Rate",
+            "initialShort": "First cases",
+            "betaShort": "Transmission",
+            "contactsShort": "Contacts"
+        },
+        "model": {
+            "label": "Model",
+            "people": "People",
+            "peopleLabel": "People",
+            "latentDays": "Latent",
+            "latentDaysSuffix": "period (days infected before becoming infectious)",
+            "speed": "Speed",
+            "speedLabel": "Simulated days per second",
+            "speedShort": "Days/s",
+            "speedActual": "{days} days/s",
+            "speedActualTitle": "Simulated days per second actually reached (large networks can fall behind the chosen speed)",
+            "speedOption": "{days}",
+            "waning": "Waning immunity",
+            "waningInfoLabel": "About waning immunity",
+            "waningInfo": "After recovery everyone is protected against reinfection for a while; then protected people lose it in turn, so the share protected halves every half-life (Lifelong at the slider's end). Those who have lost it fade from green towards grey and can be infected again. Immunity lasts months to years, much longer than one outbreak, so use a faster speed to see later waves. Each disease preset sets both from published estimates where there are some.",
+            "immunityDelay": "Full for",
+            "immunityDelaySuffix": "(days of full protection after recovery, before it starts to wane)",
+            "halfLife": "Half-life",
+            "halfLifeSuffix": "of protection against reinfection",
+            "unavailable": "No published estimate for {disease}.",
+            "vaccination": "Vaccination",
+            "vaccinationInfoLabel": "About vaccination",
+            "vaccinationInfo": "A share of people is vaccinated before the outbreak (light blue). A share of them equal to the efficacy is protected and the rest are vaccine failures; protected people then lose protection so that the share protected halves every half-life (Lifelong at the slider's end), fading towards grey. Vaccinated people who are infected move on like anyone else. Each disease preset sets published efficacy, waning and coverage for the chosen population (or the only group with a coverage figure); protection that lasts, or wasn't measured to wane, is Lifelong.",
+            "coverage": "Coverage",
+            "coverageSuffix": "(share vaccinated before the outbreak)",
+            "efficacy": "Efficacy",
+            "efficacySuffix": "(vaccine protection against infection at first)",
+            "vaccineHalfLifeSuffix": "of vaccine protection",
+            "noVaccine": "No licensed vaccine for {disease}.",
+            "lifelongValue": "Lifelong",
+            "peopleAriaLabel": "People in the network",
+            "deathProtection": "Fewer deaths",
+            "spreadProtection": "Less spread",
+            "deathProtectionSuffix": {
+                "vaccine": "(how much less likely vaccinated people infected anyway are to die)",
+                "immunity": "(how much less likely reinfected people are to die)"
+            },
+            "spreadProtectionSuffix": {
+                "vaccine": "(how much less infectious vaccinated people infected anyway are)",
+                "immunity": "(how much less infectious reinfected people are)"
+            }
+        },
+        "actions": {
+            "play": "Play",
+            "pause": "Pause",
+            "newNetwork": "New network",
+            "reset": "Reset",
+            "autoRun": "Auto run",
+            "share": "Share",
+            "shareHint": "Copy a link to this exact setup",
+            "shareCopied": "Link copied"
+        },
+        "chart": {
+            "label": "Epidemic curve: people in each compartment by day, with the deterministic {model} curves for comparison. Use the left and right arrow keys to read a day."
+        },
+        "summary": {
+            "peak": "Peak of {count} infected on day {day}",
+            "everInfected": "{percent} ever infected",
+            "deaths": "{count, plural, =0 {no deaths} one {# death} other {# deaths}}",
+            "concentration": "top 20% of cases caused {share} of infections"
+        },
+        "presets": {
+            "label": "Pathogen",
+            "custom": "Custom",
+            "items": {
+                "covid-ancestral": "COVID-19 (ancestral)",
+                "covid-omicron": "COVID-19 (Omicron)",
+                "influenza-a": "Influenza A",
+                "influenza-b": "Influenza B",
+                "rsv": "RSV",
+                "measles": "Measles",
+                "pertussis": "Pertussis",
+                "mpox": "Mpox",
+                "sars": "SARS",
+                "mers": "MERS",
+                "ebola": "Ebola"
+            },
+            "capped": "This network can't reach that R₀: it caps out at {max} with these contacts.",
+            "customSummary": "Custom: set transmission, infectious periods, contacts and the share who die.",
+            "details": {
+                "covid-ancestral": {
+                    "r0": "R₀ median {r0} (mean 3.28)",
+                    "infectious": "≈ 2 days before to 7 days after symptom onset",
+                    "fatality": "IFR {ifr} (median country, April 2020, before vaccines)",
+                    "latent": "≈ {latent} infected before infectious (mean, 2020–21 contact tracing in China)",
+                    "immunity": "protection against reinfection ≈ 85% at 1 month and ≈ 56% at 18 months, halving every ≈ {halfLife}",
+                    "superspreading": "dispersion k ≈ {k}: about 10% of cases cause 80% of infections",
+                    "vaccine": "2-dose mRNA (2021): ≈ {efficacy} effective against infection at first, halving about every {vaccineHalfLife}",
+                    "coverage": "≈ {coverage} of Americans aged 5+ had completed the primary series by mid-2022"
+                },
+                "covid-omicron": {
+                    "r0": "R₀ mean {r0} (range {r0Range})",
+                    "infectious": "≈ {recovery} (median days with culturable virus)",
+                    "fatality": "IFR ≈ 79% lower than earlier variants in South Africa, ≈ {ifr}",
+                    "latent": "≈ {latent} infected before infectious (mean, 2022 Omicron outbreaks in China)",
+                    "immunity": "protection against Omicron reinfection ≈ 81% at 3–6 months and ≈ 28% at 9–12 months: full for ≈ {delay}, then halving every ≈ {halfLife}",
+                    "superspreading": "dispersion k ≈ {k} (Hong Kong early chains; other estimates 0.10–0.27)",
+                    "vaccine": "primary series: ≈ {efficacy} effective against Omicron infection at 1 month, halving about every {vaccineHalfLife}",
+                    "coverage": "≈ {coverage} of Americans aged 5+ had completed the primary series by mid-2022"
+                },
+                "influenza-a": {
+                    "r0": "R median {r0} (IQR {r0Range}), seasonal",
+                    "infectious": "≈ 1 day before to 5–7 days after symptom onset",
+                    "fatality": "≈ {ifr} of symptomatic illnesses (US 2023–24 season, all types)",
+                    "latent": "≈ {latent} infected before infectious (mean, fitted to viral shedding in experimental infections)",
+                    "immunity": "protection against reinfection halves every ≈ {halfLife} (H3N2, adults; {halfLifeRange} by subtype and age)",
+                    "vaccine": "flu shot: ≈ {efficacy} effective against H3N2 flu early in the season, fading within a few months",
+                    "coverage": "≈ {coverage} of Americans got a flu vaccine in 2023–24"
+                },
+                "influenza-b": {
+                    "r0": "Early-epidemic Rₑ median {r0} (range {r0Range})",
+                    "infectious": "≈ 1 day before to 5–7 days after symptom onset",
+                    "fatality": "≈ {ifr} of symptomatic illnesses (US 2023–24 season, all types)",
+                    "latent": "{latent} (median incubation, experimental infections)",
+                    "immunity": "protection against reinfection ≈ 65% after 2–3 years and ≈ 46% after 4–5 years, halving every ≈ {halfLife}",
+                    "vaccine": "flu shot: ≈ {efficacy} effective against influenza B early in the season",
+                    "coverage": "≈ {coverage} of Americans got a flu vaccine in 2023–24"
+                },
+                "measles": {
+                    "r0": "R₀ often cited as {r0Range}",
+                    "infectious": "4 days before to 4 days after rash onset",
+                    "fatality": "≈ {ifr} of children who get measles die ({ifrRange})",
+                    "latent": "≈ {latent} (rash ≈ 14 days after exposure, infectious from 4 days before it)",
+                    "immunity": "lifelong after infection, so nobody is infected twice",
+                    "superspreading": "dispersion k ≈ {k}: the most infectious 20% of cases cause about 81% of transmission (near elimination)",
+                    "vaccine": "2-dose MMR: ≈ {efficacy} effective against measles, protection lifelong",
+                    "coverage": "≈ {coverage} of children worldwide got a second measles dose in 2025"
+                },
+                "mpox": {
+                    "r0": "R₀ {r0} (95% CrI {r0Range}), high-risk GBMSM, England 2022",
+                    "infectious": "until lesions heal, usually {recoveryRange}",
+                    "fatality": "65 deaths in 82,624 confirmed cases in 2022, almost all among GBMSM (≈ {ifr})",
+                    "latent": "{latent} (mean incubation, 2022 UK contact tracing; some spread before symptoms)",
+                    "superspreading": "dispersion k ≈ {k}: the most infectious 20% cause about 62% (clade I, 1980s)",
+                    "vaccine": "2-dose JYNNEOS: ≈ {efficacy} effective against mpox; duration of protection unknown",
+                    "coverage": "≈ {coverage} of Americans at risk for mpox (GBMSM and transgender people eligible for the vaccine) were fully vaccinated by early 2023"
+                },
+                "ebola": {
+                    "r0": "R₀ {r0Range} (West Africa, 2014)",
+                    "infectious": "≈ {recovery} if they recover, {death} if they die",
+                    "fatality": "≈ {ifr} of cases on average; {ifrRange} across outbreaks",
+                    "latent": "≈ {latent} (mean incubation; not infectious before symptoms)",
+                    "superspreading": "dispersion k ≈ {k}: 72% of cases infected no one else (Conakry, 2014)",
+                    "vaccine": "rVSV-ZEBOV: {efficacy} effective, with no Ebola cases in vaccinated contacts in the 2015 Guinea trial",
+                    "coverage": "≈ {coverage} of contacts in vaccination rings got the vaccine immediately"
+                },
+                "rsv": {
+                    "r0": "R₀ ≈ {r0} ({r0Range} across US seasons)",
+                    "infectious": "≈ {recovery} on average",
+                    "fatality": "≈ {ifr} of RSV chest infections in under-5s fatal (worldwide, 2019)",
+                    "latent": "≈ {latent} (incubation 4.4 days, less the 1–2 days contagious before symptoms)",
+                    "immunity": "protection against reinfection ≈ 70% in the first 6 months and ≈ 19% at 6–11 months: full for ≈ {delay}, then halving every ≈ {halfLife}",
+                    "vaccine": "RSV vaccine (age 60+): ≈ {efficacy} effective against RSV illness in the first season, ≈ 41% in the second",
+                    "coverage": "≈ {coverage} of Americans aged 75+ had an RSV vaccine by late 2024"
+                },
+                "pertussis": {
+                    "r0": "R₀ ≈ {r0} (pre-vaccine estimates 11–17)",
+                    "infectious": "≈ {recovery} (untreated: until 3 weeks into the cough)",
+                    "fatality": "≈ {ifr} of reported cases fatal (US, 2000–16)",
+                    "latent": "≈ {latent} (infectious from symptom onset; incubation commonly {latentRange})",
+                    "immunity": "protection after infection lasts decades (at least 30 years on average), halving every {halfLife}",
+                    "superspreading": "dispersion k ≈ {k}: about 15% of cases cause 80% of infections (one school outbreak)",
+                    "vaccine": "DTaP: ≈ {efficacy} effective in the first year after the 5th dose, slowly fading over the next 5 years",
+                    "coverage": "≈ {coverage} of US toddlers had 4 doses of DTaP by age 2"
+                },
+                "sars": {
+                    "r0": "R₀ ≈ {r0} (excluding superspreading events)",
+                    "infectious": "until death ({death}) or discharge ({recovery})",
+                    "fatality": "case fatality {ifr} (774 of 8,096 cases, 2002–03)",
+                    "latent": "≈ {latent} (mean incubation; no spread before symptoms reported)",
+                    "superspreading": "dispersion k ≈ {k}: the most infectious 20% of cases cause about 88% of transmission",
+                    "vaccine": "no licensed SARS vaccine has ever existed",
+                    "coverage": "no vaccine available"
+                },
+                "mers": {
+                    "r0": "R₀ ≈ {r0} (95% CI {r0Range})",
+                    "infectious": "until death (median {death}) or discharge ({recovery})",
+                    "fatality": "case fatality ≈ {ifr} of reported cases (2012–2025)",
+                    "latent": "≈ {latent} (mean incubation; no evidence of spread before symptoms)",
+                    "superspreading": "dispersion k ≈ {k} (clusters worldwide to 2013)",
+                    "vaccine": "no licensed MERS vaccine",
+                    "coverage": "no vaccine available"
+                }
+            },
+            "sources": {
+                "label": "Sources for the pathogens",
+                "cite": "Source {number}",
+                "opensInNewTab": "(opens in a new tab)"
+            },
+            "infoLabel": "About pathogens",
+            "infoTitle": "Pathogen",
+            "infoDescription": "Each pathogen sets every slider from published estimates: the mark before a slider's name gives the value and its sources, numbered as in the list at the bottom. The transmission rate is solved so this network reaches the published R₀, which very contagious pathogens can exceed.",
+            "caveats": {
+                "label": "Caveat",
+                "title": "Read with care",
+                "items": {
+                    "otherSetting": "Measured in a different population or setting from the one simulated, so it is an approximation here.",
+                    "clinicalDuration": "A clinical duration (symptom onset to death or discharge), so it overstates how long people are infectious.",
+                    "proxy": "Measured as a related quantity: illness or medical visits rather than infection, hospitalisation or severe disease rather than death, or an early-epidemic R rather than R₀.",
+                    "confounded": "Mixes in other effects (new variants escaping immunity), so protection on its own may fade more slowly.",
+                    "underReported": "Per reported case: mild cases are missed, so the rate per infection is likely lower.",
+                    "poorFit": "A rough fit: the published figures don't follow a simple halving curve.",
+                    "fitted": "Fitted, not measured directly: the effective infectious period that gives simulated outbreaks the published generation or serial interval (people can shed virus or be ill for longer)."
+                }
+            },
+            "breakthrough": "If infected anyway: {protections}",
+            "reinfection": "If reinfected: {protections}",
+            "lessDeadly": "{share} less likely to die",
+            "lessInfectious": "{share} less infectious",
+            "sourcesHint": "The mark before each slider's name shows the published value it starts from, with its sources.",
+            "infectious": "infectious {infectious}",
+            "sharedPeriod": "Fatal cases use the same infectious period (no separate estimate).",
+            "fitted": "fitted so simulated outbreaks have the published generation interval, {generationInterval}"
+        },
+        "theory": {
+            "legend": "Simulation",
+            "dashed": "Deterministic {model}, well-mixed, same R₀",
+            "tooltip": "Theory"
+        },
+        "setupHint": "Click people in the network to add or remove initial infected.",
+        "seedDescription": "Seed {seed}. A new network re-rolls it: new people, contacts and initial infected.",
+        "deathsLabel": "Deaths",
+        "populations": {
+            "label": "Population",
+            "groupLabel": "Population group",
+            "items": {
+                "all": "Everyone",
+                "infants": "Infants",
+                "under-5": "Under 5",
+                "children": "Children",
+                "young": "Under 25",
+                "adults": "Adults",
+                "middle-aged": "Middle-aged",
+                "elderly": "Elderly",
+                "contacts": "Contacts of cases",
+                "gbmsm": "GBMSM"
+            },
+            "baseSummary": {
+                "infection": "{who}: {ifr} of infections fatal",
+                "illness": "{who}: {ifr} of symptomatic illnesses fatal",
+                "case": "{who}: {ifr} of cases fatal"
+            },
+            "everyoneWho": "Everyone ({covers})",
+            "noFatality": "No published fatality rate for this disease, so nobody dies.",
+            "customSummary": "Custom: set the share who die under Parameters.",
+            "ageSummary": {
+                "infection": "Fatality at age {covers}: {ifr} of infections",
+                "illness": "Deaths at ages {covers}: {ifr} of symptomatic illnesses",
+                "case": "Fatality at age {covers}: {ifr} of cases"
+            },
+            "infoLabel": "About population age",
+            "infoTitle": {
+                "age": "Fatality by age",
+                "group": "Fatality by group"
+            },
+            "infoDescription": "{disease}, deaths per {measure} by {kind}: {rows}. Everyone in the network is set to one group: spread is unchanged, only who dies. Groups without published data aren't offered.",
+            "infoNoGroups": "{disease}: no published fatality by {kind}; the rate is for {covers}, and everyone in the network gets it.",
+            "infoCustom": "Pick a pathogen to use its published fatality, overall and by age or group where there is data.",
+            "measures": {
+                "infection": "infection",
+                "illness": "symptomatic illness",
+                "case": "reported case"
+            },
+            "infoRow": "{covers} {ifr} [{source}]",
+            "groupSummary": {
+                "infection": "Fatality among {covers}: {ifr} of infections",
+                "illness": "Deaths among {covers}: {ifr} of symptomatic illnesses",
+                "case": "Fatality among {covers}: {ifr} of cases"
+            },
+            "bound": {
+                "below": "< {rate}",
+                "above": "> {rate}"
+            },
+            "kinds": {
+                "age": "age",
+                "group": "group"
+            }
+        },
+        "infoLabel": "About this simulation",
+        "deathShareLabel": "of everyone ever infected",
+        "help": {
+            "beta": "The chance an infectious person infects one contact on one day, at their most infectious. Each pathogen's is solved so outbreaks reach its R₀ on this network; moving it switches to Custom.",
+            "latentDays": "Days from being infected to being able to pass it on. Each person's latent period varies around this mean, as much as the disease's incubation period does.",
+            "recoveryDays": "Days people who recover are infectious for, on average; each person's period varies around it.",
+            "deathDays": "Days people who die are infectious for before they die, on average. The same as for those who recover unless a source estimates it separately.",
+            "infectiousnessHalfLife": "Days for infectiousness to halve over the infectious period, so most spread happens early (the chart above shows the whole course). Each pathogen's is fitted so outbreaks have the published generation interval; at the end, infectiousness stays flat.",
+            "ifr": "The share of infections that end in death, per infection, illness or case as the source reports it. Set by the disease and the population group.",
+            "contacts": "How many nearby people each person links to, on average: some people have many more, everyone also has their household and a few distant contacts. More contacts let an infection reach further.",
+            "initialCases": "How many people are infected at the start. Before pressing Play you can also click people on the network to choose them.",
+            "immunityDelay": "Days after recovering that protection against reinfection stays complete, before it starts to wane. At the end: lifelong.",
+            "immunityHalfLife": "Once protection starts to wane, the share of recovered people still protected halves every this many days. At the end: lifelong.",
+            "immunityDeathProtection": "How much less likely reinfected people are to die than someone infected for the first time.",
+            "immunitySpreadProtection": "How much less infectious reinfected people are than someone infected for the first time.",
+            "vaccineCoverage": "The share of people vaccinated before the outbreak. Changing it starts a new run.",
+            "vaccineEfficacy": "The share of vaccinated people protected at first; the rest can be infected as if unvaccinated.",
+            "vaccineHalfLife": "The share of vaccinated people still protected halves every this many days. At the end: lifelong.",
+            "vaccineDeathProtection": "How much less likely vaccinated people who are infected anyway are to die.",
+            "vaccineSpreadProtection": "How much less infectious vaccinated people who are infected anyway are.",
+            "dispersion": "How uneven infectiousness is between people (dispersion k): the smaller it is, the more a few superspreaders cause most infections. The network's own uneven contacts count towards it."
+        },
+        "resetDescription": "Back to day 0 with the same people and initial infected, and new luck."
+    },
+    "figure": {
+        "label": "Fig. 1",
+        "caption": "A stochastic {model} epidemic among {population} people on a random contact network. Before pressing Play, click people to choose the initial infected.",
+        "susceptible": "Susceptible",
+        "infected": "Infected",
+        "recovered": "Recovered",
+        "superspreader": "Superspreader",
+        "exposed": "Exposed",
+        "vaccinated": "Vaccinated",
+        "initialInfected": "Initial infected",
+        "unavailable": "The network couldn’t be drawn in this browser.",
+        "resetZoom": "Show whole network",
+        "resetZoomDescription": "Or double-click the network.",
+        "died": "Died",
+        "permalink": "Fig. 1, link to the simulator"
+    },
+    "page": {
+        "title": "Epidemic simulator",
+        "description": "A stochastic epidemic on a contact network of up to a million people, with pathogens set from published estimates, an optional latent (exposed) period, and every setting in a shareable link.",
+        "building": "Building a network of {people} people…",
+        "openFull": "Open the full simulator",
+        "backToHome": "Back to the home page",
+        "timelineTitle": "Course of an infection"
+    }
+}

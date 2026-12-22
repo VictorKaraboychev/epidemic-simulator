@@ -1,0 +1,70 @@
+/** Pure geometry for `EpidemicChart`: scales, line paths and end-label placement. */
+
+export interface ChartBox {
+    width: number;
+    height: number;
+    pad: { top: number; right: number; bottom: number; left: number };
+}
+
+/** Day → x and count → y for a plot of `maxDay` days and `population` people. */
+export const chartScales = ({ width, height, pad }: ChartBox, maxDay: number, population: number) => {
+    const plotWidth = width - pad.left - pad.right;
+    const plotHeight = height - pad.top - pad.bottom;
+    return {
+        plotWidth,
+        plotHeight,
+        x: (day: number) => pad.left + (day / maxDay) * plotWidth,
+        y: (value: number) => pad.top + (1 - value / population) * plotHeight,
+    };
+};
+
+/**
+ * The points to draw for one series of `count` days, at most about `maxPoints` of them: a long run is split into
+ * buckets of days and each keeps its lowest and highest day (in order), so peaks survive however many days there are.
+ */
+export const linePoints = (values: ArrayLike<number>, count: number, maxPoints = Infinity): [day: number, value: number][] => {
+    if (count <= maxPoints) return Array.from({ length: count }, (_, day) => [day, values[day]]);
+    const buckets = Math.max(1, Math.floor(maxPoints / 2));
+    const points: [number, number][] = [[0, values[0]]];
+    for (let bucket = 0; bucket < buckets; bucket++) {
+        const from = Math.max(1, Math.floor((bucket * count) / buckets));
+        const to = Math.min(count - 1, Math.floor(((bucket + 1) * count) / buckets));
+        let [low, high] = [from, from];
+        for (let day = from; day < to; day++) {
+            if (values[day] < values[low]) low = day;
+            if (values[day] > values[high]) high = day;
+        }
+        for (const day of low < high ? [low, high] : [high, low]) if (day > points[points.length - 1][0]) points.push([day, values[day]]);
+    }
+    if (points[points.length - 1][0] !== count - 1) points.push([count - 1, values[count - 1]]);
+    return points;
+};
+
+/** An SVG path through `values` (one per day), cut at `maxDay` and thinned to about `maxPoints` points. */
+export const linePath = (values: ArrayLike<number>, maxDay: number, x: (day: number) => number, y: (value: number) => number, maxPoints = Infinity) =>
+    linePoints(values, Math.min(values.length, maxDay + 1), maxPoints)
+        .map(([day, value], i) => `${i === 0 ? "M" : "L"}${x(day).toFixed(1)},${y(value).toFixed(1)}`)
+        .join("");
+
+/**
+ * Spreads end labels so none are closer than `gap`: top to bottom, each one is pushed below the one above;
+ * then bottom to top, each is pulled back above the one below (and the last above `bottom`), so all stay in the plot.
+ */
+export const placeEndLabels = <T extends { y: number }>(labels: T[], gap: number, bottom: number): T[] => {
+    const placed = [...labels]
+        .sort((a, b) => a.y - b.y)
+        .reduce<T[]>((result, label) => {
+            const previous = result[result.length - 1];
+            result.push({ ...label, y: previous && label.y - previous.y < gap ? previous.y + gap : label.y });
+            return result;
+        }, []);
+    for (let index = placed.length - 1; index >= 0; index--) {
+        const limit = index === placed.length - 1 ? bottom : placed[index + 1].y - gap;
+        placed[index] = { ...placed[index], y: Math.min(placed[index].y, limit) };
+    }
+    return placed;
+};
+
+/** The day under an x position in the plot, clamped to the days simulated so far. */
+export const dayAt = (viewX: number, padLeft: number, plotWidth: number, maxDay: number, lastDay: number) =>
+    Math.min(lastDay, Math.max(0, Math.round(((viewX - padLeft) / plotWidth) * maxDay)));

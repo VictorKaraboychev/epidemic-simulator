@@ -1,0 +1,69 @@
+{
+    "name": "epidemic-simulator",
+    "version": "0.1.0",
+    "private": true,
+    "description": "An interactive epidemic simulator: stochastic outbreaks on contact networks of up to a million people, with pathogens set from published estimates.",
+    "author": "Victor Karaboychev",
+    "contributors": [
+        "Ziyuan Zhang"
+    ],
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/VictorKaraboychev/epidemic-simulator.git"
+    },
+    "homepage": "https://victorkaraboychev.github.io/epidemic-simulator/",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc -b && vite build",
+        "preview": "vite preview",
+        "typecheck": "tsc -b",
+        "format": "prettier --write .",
+        "lint": "eslint .",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "test:coverage": "vitest run --coverage",
+        "test:e2e": "playwright test",
+        "format:check": "prettier --check ."
+    },
+    "dependencies": {
+        "@fontsource-variable/geist": "^5.3.0",
+        "@fontsource-variable/geist-mono": "^5.3.0",
+        "@tailwindcss/vite": "^4.3.3",
+        "@untitledui/icons": "^0.0.23",
+        "epidemic-engine": "github:VictorKaraboychev/epidemic-engine#67ce3739882767ccfc136d0110f6db171cdff830",
+        "pixi.js": "^8.23.0",
+        "react": "^19.3.0",
+        "react-aria": "^3.52.1",
+        "react-aria-components": "^1.21.1",
+        "react-dom": "^19.3.0",
+        "react-router": "^8.4.0",
+        "tailwind-merge": "^3.7.0",
+        "tailwindcss": "^4.3.3",
+        "tailwindcss-animate": "^1.0.7",
+        "tailwindcss-react-aria-components": "^2.2.0",
+        "use-intl": "^4.15.0"
+    },
+    "devDependencies": {
+        "@babel/core": "^7.29.13",
+        "@playwright/test": "1.65",
+        "@rolldown/plugin-babel": "^0.3.1",
+        "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+        "@types/babel__core": "^7.20.5",
+        "@types/node": "^26.6.3",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.1",
+        "@vitest/coverage-v8": "^5.1.0",
+        "babel-plugin-react-compiler": "^1.0.0",
+        "eslint": "^10.14.0",
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "prettier": "^3.9.9",
+        "prettier-plugin-tailwindcss": "^0.8.1",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.72.2",
+        "vite": "^8.3.1",
+        "vitest": "^5.1.0"
+    }
+}

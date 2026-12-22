@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Epidemic simulator</title>
+        <meta
+            name="description"
+            content="A stochastic epidemic on a contact network of up to a million people, with pathogens from COVID-19 to Ebola set from published estimates, every value cited."
+        />
+        <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#0f0e0c" media="(prefers-color-scheme: dark)" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Epidemic simulator" />
+        <meta
+            property="og:description"
+            content="Watch an outbreak spread through a contact network of up to a million people, with pathogens set from published estimates."
+        />
+        <meta property="og:url" content="https://victorkaraboychev.github.io/epidemic-simulator/" />
+        <meta name="twitter:card" content="summary" />
+
+        <script>
+            // Apply the saved or system theme before first paint to avoid a flash. Key matches ThemeProvider's storageKey.
+            (function () {
+                var saved = localStorage.getItem("ui-theme");
+                var dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.classList.toggle("dark-mode", dark);
+            })();
+        </script>
+    </head>
+    <body class="bg-page antialiased">
+        <div id="root"></div>
+        <script type="module" src="/src/main.tsx"></script>
+    </body>
+</html>

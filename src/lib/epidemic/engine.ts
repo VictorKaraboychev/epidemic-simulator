@@ -1,0 +1,351 @@
+/**
+ * The simulation's working state, kept apart from the UI so it can run in a Web Worker (`engine.worker.ts`):
+ * building a network of a million people takes a couple of seconds, which would freeze the page on the main thread.
+ * The UI sends commands and gets back plain data (network geometry once, as flat arrays, then one `Frame` per day).
+ * Days advance in place, so a step costs no copies of the population's state.
+ */
+import {
+    type ChangeLog,
+    type CompiledModel,
+    type EarlyGrowth,
+    EdgeKind,
+    type EpidemicState,
+    type ModelFeatures,
+    type Network,
+    type Random,
+    type Rates,
+    type ReproductionCurve,
+    type SeirdModel,
+    advanceEpidemic,
+    compileModel,
+    createChangeLog,
+    createEpidemic,
+    effectiveCounts,
+    indexCaseOrder,
+    infectedCount,
+    logChange,
+    luckSeed,
+    measureEarlyGrowth,
+    outbreakSummary,
+    ratesFor,
+    reproductionCurve,
+    seededIndexCases,
+    seededRandom,
+    seededVaccinated,
+    seirdModel,
+    takeChanges,
+    vaccinationOrder,
+} from "epidemic-engine/advanced";
+import { MAX_SUPERSPREADERS, type NetworkConfig, buildSimulationNetwork, dotRadii, networkKey } from "./catalog";
+import { DEFAULT_PARAMS, type SimulationParams, modelParams } from "./simulation-config";
+
+/** What the view needs of a network, as flat arrays (the contact lists stay with the engine). */
+export interface NetworkInfo {
+    key: string;
+    width: number;
+    height: number;
+    /** How many people. */
+    count: number;
+    /** Each person's position and dot radius, in world units. */
+    x: Float32Array;
+    y: Float32Array;
+    r: Float32Array;
+    /** Household and neighbourhood contacts as pairs (a, b, a, b…): the links drawn. */
+    links: Uint32Array;
+    /** Distant contacts as pairs: not drawn (they'd cover the canvas), but an infection along one is drawn faint. */
+    distant: Uint32Array;
+    /** How many an early case infects at each transmissibility, measured on this network: for R₀. */
+    reproduction: ReproductionCurve;
+}
+
+/** One day of a run. */
+export interface Frame {
+    runKey: string;
+    /** This frame's number (counting every frame the engine has made), and the one `changed` is relative to (-1: none). */
+    id: number;
+    basedOn: number;
+    /**
+     * People whose compartment, infector or waning shade differ from frame `basedOn`: a view that drew that frame only
+     * needs to touch these (a few thousand a day, instead of a pass over a million people).
+     */
+    changed: Int32Array;
+    day: number;
+    indexCases: number[];
+    states: Uint8Array;
+    infectedBy: Int32Array;
+    /**
+     * People per compartment, and carrying the infection. Where protection wanes, those who have lost it count as
+     * susceptible, so vaccinated and recovered count only the protected.
+     */
+    counts: number[];
+    infected: number;
+    /** People ever infected (counting each person once). */
+    everInfected: number;
+    /**
+     * People who can be infected today, weighted by susceptibility: the susceptible, including those whose protection
+     * (after recovery or vaccination) has lapsed. For the effective reproduction number.
+     */
+    susceptible: number;
+    /** Every day this frame advanced over (a tick can cover several), for the history: counts and infected. */
+    days: { counts: number[]; infected: number }[];
+    /**
+     * How far each person has faded towards susceptible (0–255) in compartments where protection wanes (after recovery
+     * or vaccination): 0 while protected, most of the way once it has lapsed; 0 elsewhere.
+     */
+    shade: Uint8Array;
+    /** Share of infections caused by the most infectious 20% of cases (null with too few cases). */
+    topCasesShare: number | null;
+    /** The biggest superspreaders as pairs (person, people infected): see `superspreaders`. */
+    superspreaders: Int32Array;
+}
+
+export interface StartRequest {
+    runKey: string;
+    features: ModelFeatures;
+    seed: number;
+    run: number;
+    /** Hand-picked index cases, or null for the first `count` in the seed's order. */
+    indexCases: number[] | null;
+    count: number;
+    /** People vaccinated before the outbreak (the first in the seed's vaccination order who aren't index cases). */
+    vaccinated: number;
+    /** The parameters in effect at the start, so day 0's frame (who is protected, Rₑ) is right before the first step. */
+    params?: SimulationParams;
+    beta?: number;
+}
+
+/** What to measure early growth for (see `measureEarlyGrowth`): the run's model, parameters and start. */
+export interface GrowthRequest {
+    features: ModelFeatures;
+    params: SimulationParams;
+    beta: number;
+    seed: number;
+    initialCases: number;
+    vaccinated: number;
+}
+
+export interface StepRequest {
+    runKey: string;
+    params: SimulationParams;
+    beta: number;
+    days: number;
+}
+
+/** Up to this many people the run summary is counted every frame; beyond, every `SUMMARY_INTERVAL_MS`. */
+const SUMMARY_EVERY_FRAME_UP_TO = 100_000;
+const SUMMARY_INTERVAL_MS = 250;
+
+/** Mixed into the setup's seed for the quick outbreaks that time the reference curve. */
+const GROWTH_SALT = 0x2545f491;
+
+/** Mixed into the network's seed for measuring its reproduction curve. */
+const REPRODUCTION_SALT = 0x3c6ef372;
+
+/** People whose protection has lapsed are drawn this far (of 255) towards the susceptible colour. */
+const LAPSED_SHADE = 208;
+
+/** The network's drawn links and distant contacts, as flat pairs. */
+const edgePairs = (network: Network) => {
+    let distantCount = 0;
+    for (const kind of network.edgeKind) if (kind === EdgeKind.Distant) distantCount++;
+    const links = new Uint32Array(2 * (network.edgeKind.length - distantCount));
+    const distant = new Uint32Array(2 * distantCount);
+    let [linkAt, distantAt] = [0, 0];
+    for (let e = 0; e < network.edgeKind.length; e++) {
+        if (network.edgeKind[e] === EdgeKind.Distant) {
+            distant[distantAt++] = network.edgeA[e];
+            distant[distantAt++] = network.edgeB[e];
+        } else {
+            links[linkAt++] = network.edgeA[e];
+            links[linkAt++] = network.edgeB[e];
+        }
+    }
+    return { links, distant };
+};
+
+export class SimulationEngine {
+    private model: SeirdModel = seirdModel({ exposed: false, waning: false, vaccination: false });
+    private superspreading = false;
+    private compiled: CompiledModel = compileModel(this.model) as CompiledModel;
+    private network: Network | null = null;
+    private info: NetworkInfo | null = null;
+    private population = 0;
+    private state: EpidemicState | null = null;
+    private random: Random = Math.random;
+    private runKey = "";
+    /** The parameters of the latest step (for the waning shade and counts), and their rates. */
+    private params = modelParams({ ...DEFAULT_PARAMS }, DEFAULT_PARAMS.beta);
+    private rates: Rates = ratesFor(this.model, this.params);
+    /** The last frame made, who has changed since (logged by the simulation as it moves people), and the waning shades sent. */
+    private frameId = -1;
+    private log: ChangeLog | null = null;
+    private sentShade: Uint8Array | null = null;
+    /** True until the first frame of a run is made: that one is listed whole (no change list). */
+    private fresh = true;
+    /** The last run summary (superspreading share and list), and when it was counted. */
+    private summary: ReturnType<typeof outbreakSummary> | null = null;
+    private summaryAt = 0;
+    /** Seeded orders (index cases, vaccination) by seed and kind: a million-person shuffle is worth keeping. */
+    private readonly orders = new Map<string, number[]>();
+
+    private order(kind: "index" | "vaccination", seed: number) {
+        const key = `${kind}:${seed}`;
+        let order = this.orders.get(key);
+        if (!order) {
+            if (this.orders.size > 8) this.orders.clear();
+            order = kind === "index" ? indexCaseOrder(seed, this.population) : vaccinationOrder(seed, this.population);
+            this.orders.set(key, order);
+        }
+        return order;
+    }
+
+    /** Builds the network for `config` (or keeps the current one if it is the same). */
+    configure(config: NetworkConfig): NetworkInfo {
+        const key = networkKey(config);
+        if (this.info?.key !== key) {
+            const network = buildSimulationNetwork(config);
+            this.network = network;
+            this.population = config.population;
+            this.info = {
+                key,
+                width: network.width,
+                height: network.height,
+                count: network.count,
+                x: Float32Array.from(network.x),
+                y: Float32Array.from(network.y),
+                r: dotRadii(config, network.count),
+                ...edgePairs(network),
+                reproduction: reproductionCurve(network, seededRandom(config.seed ^ REPRODUCTION_SALT)),
+            };
+            this.orders.clear();
+            this.state = null;
+            this.runKey = "";
+        }
+        return this.info;
+    }
+
+    /** A fresh run at day 0 on the current network. */
+    start({ runKey, features, seed, run, indexCases, count, vaccinated, params, beta }: StartRequest): Frame {
+        const network = this.requireNetwork();
+        const cases = indexCases ?? seededIndexCases(this.order("index", seed), network, count);
+        const vaccinatedPeople = features.vaccination ? seededVaccinated(this.order("vaccination", seed), cases, vaccinated) : [];
+        this.model = seirdModel(features);
+        this.superspreading = features.superspreading;
+        this.compiled = compileModel(this.model) as CompiledModel;
+        this.random = seededRandom(luckSeed(seed, run));
+        this.state = createEpidemic(this.model, network, cases, vaccinatedPeople, this.random);
+        if (this.log?.stamp.length !== network.count) this.log = createChangeLog(network.count);
+        takeChanges(this.log);
+        this.fresh = true;
+        this.runKey = runKey;
+        if (params) this.params = modelParams(params, beta ?? params.beta, this.superspreading);
+        this.rates = ratesFor(this.model, this.params);
+        return this.frame();
+    }
+
+    /**
+     * How outbreaks with these settings grow early on this network (null if it's too small to tell), to time the
+     * reference curve to it. Seeded from the setup's seed, so the same setup always gets the same reference.
+     */
+    measureGrowth({ features, params, beta, seed, initialCases, vaccinated }: GrowthRequest): EarlyGrowth | null {
+        const network = this.requireNetwork();
+        const model = seirdModel(features);
+        const rates = ratesFor(model, modelParams(params, beta, features.superspreading));
+        const vaccinatedPeople = features.vaccination ? seededVaccinated(this.order("vaccination", seed), [], vaccinated) : [];
+        return measureEarlyGrowth(
+            model,
+            compileModel(model) as CompiledModel,
+            network,
+            rates,
+            initialCases,
+            vaccinatedPeople,
+            seededRandom(seed ^ GROWTH_SALT),
+        );
+    }
+
+    /** Advances the current run by `days` (stopping early if it ends). Null if `runKey` isn't the current run. */
+    step({ runKey, params, beta, days }: StepRequest): Frame | null {
+        if (runKey !== this.runKey || !this.state) return null;
+        const network = this.requireNetwork();
+        this.params = modelParams(params, beta, this.superspreading);
+        const rates = ratesFor(this.model, this.params);
+        this.rates = rates;
+        const advanced: Frame["days"] = [];
+        for (let day = 0; day < days && infectedCount(this.compiled, this.state.counts) > 0; day++) {
+            this.state = advanceEpidemic(this.model, network, this.state, rates, this.random, this.log!);
+            advanced.push({ counts: effectiveCounts(this.compiled, this.state, rates), infected: infectedCount(this.compiled, this.state.counts) });
+        }
+        return this.frame(advanced);
+    }
+
+    private requireNetwork() {
+        if (!this.network) throw new Error("configure() the network before starting a run");
+        return this.network;
+    }
+
+    /** A copy of today's state (safe to transfer to another thread). */
+    /**
+     * How far each person in a compartment with waning protection has faded (0–255): none while still protected; most
+     * of the way to susceptible once protection has lapsed (a hint of their compartment's colour stays).
+     */
+    private shade(state: EpidemicState) {
+        const shade = new Uint8Array(state.states.length);
+        const after = this.model.compartments.map((compartment) => compartment.susceptibilityAfter?.(this.params) ?? null);
+        if (after.every((value) => value === null)) return shade;
+        for (let person = 0; person < shade.length; person++) {
+            const susceptibility = after[state.states[person]];
+            if (susceptibility && susceptibility(state.day - state.entered[person]) >= state.threshold[person]) shade[person] = LAPSED_SHADE;
+        }
+        return shade;
+    }
+
+    /**
+     * People who can be infected today (see `Frame.susceptible`), from the effective counts: lapsed protection already
+     * counts as susceptible (the first compartment); other compartments weigh in by their fixed susceptibility.
+     */
+    private susceptible(counts: number[]) {
+        const fixed = this.model.compartments.map((compartment) => compartment.susceptibility?.(this.params) ?? 0);
+        return counts.reduce((total, count, compartment) => total + count * fixed[compartment], 0);
+    }
+
+    private frame(days: Frame["days"] = []): Frame {
+        const state = this.state!;
+        const counts = effectiveCounts(this.compiled, state, this.rates);
+        // Counted here, off the main thread, from the offspring the simulation keeps; on large networks a few times a
+        // second (a pass over everyone, for a summary line and halos that don't need every frame).
+        const now = performance.now();
+        if (!this.summary || state.states.length <= SUMMARY_EVERY_FRAME_UP_TO || now - this.summaryAt >= SUMMARY_INTERVAL_MS || this.fresh) {
+            this.summary = outbreakSummary(state.states, state.offspring, { limit: MAX_SUPERSPREADERS });
+            this.summaryAt = now;
+        }
+        const summary = this.summary;
+        const shade = this.shade(state);
+        // Waning shades change without anyone moving: list those too (only models with waning have any).
+        if (this.compiled.waning.some(Boolean) && this.sentShade && this.sentShade.length === shade.length)
+            for (let person = 0; person < shade.length; person++) if (shade[person] !== this.sentShade[person]) logChange(this.log!, person);
+        this.sentShade = shade;
+        const changed = takeChanges(this.log!);
+        const basedOn = this.fresh ? -1 : this.frameId;
+        this.fresh = false;
+        this.frameId++;
+        return {
+            runKey: this.runKey,
+            id: this.frameId,
+            basedOn,
+            changed,
+            day: state.day,
+            indexCases: state.indexCases,
+            states: state.states.slice(),
+            infectedBy: state.infectedBy.slice(),
+            counts,
+            infected: infectedCount(this.compiled, state.counts),
+            everInfected: state.everInfectedCount,
+            susceptible: this.susceptible(counts),
+            days,
+            shade: shade.slice(),
+            topCasesShare: summary.topCasesShare,
+            // A copy: the frame's arrays are handed to the page (transferred), and the summary is reused between counts.
+            superspreaders: summary.superspreaders.slice(),
+        };
+    }
+}

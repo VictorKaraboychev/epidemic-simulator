@@ -1,0 +1,179 @@
+import { expect, test } from "@playwright/test";
+import { disabledReason, flipSwitch, isPlaying, sliderHelp } from "./helpers";
+
+const network = (page: import("@playwright/test").Page) => page.locator("[data-node-count]");
+
+test.describe("epidemic simulator", () => {
+    test("opens and runs, with the network built for the canvas", async ({ page }) => {
+        await page.goto("/");
+        await expect(page).toHaveTitle("Epidemic simulator");
+        await expect(page.getByRole("heading", { level: 1, name: "Epidemic simulator" })).toBeVisible();
+        await expect(page.locator("[data-ready=true] canvas")).toBeVisible();
+        await expect(network(page)).toHaveAttribute("data-node-count", "250");
+        await expect.poll(() => isPlaying(page)).toBe(true);
+    });
+
+    test("an unknown path opens the simulator, keeping nothing of the path", async ({ page }) => {
+        await page.goto("/simulator?disease=measles");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await expect(page).toHaveURL(/\/$|\/\?/);
+    });
+
+    test("on large screens, only the side panel scrolls, not the window", async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== "desktop", "below lg the page scrolls as a whole");
+        for (const height of [900, 640]) {
+            await page.setViewportSize({ width: 1440, height });
+            await page.goto("/");
+            await expect(page.locator("[data-ready=true]")).toBeVisible();
+            const scroll = await page.evaluate(() => {
+                const aside = document.querySelector("aside")!;
+                return { window: document.documentElement.scrollHeight - window.innerHeight, aside: aside.scrollHeight - aside.clientHeight };
+            });
+            expect(scroll.window, `window at ${height}px`).toBeLessThanOrEqual(0);
+            expect(scroll.aside, `side panel at ${height}px`).toBeGreaterThan(0);
+        }
+    });
+
+    test("Space plays and pauses, unless focus is on a control that uses it", async ({ page }) => {
+        await page.goto("/?auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await page.locator("body").click({ position: { x: 2, y: 2 } });
+        await page.keyboard.press("Space");
+        await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+        await page.keyboard.press("Space");
+        await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+        // On the Auto run switch, Space flips the switch instead.
+        await page.getByRole("switch", { name: "Auto run" }).focus();
+        await page.keyboard.press("Space");
+        await expect(page.getByRole("switch", { name: "Auto run" })).toBeChecked();
+        await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+    });
+
+    test("the scroll wheel adjusts a slider it starts on, but a panel scroll passing over one carries on", async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== "desktop", "needs a mouse wheel");
+        await page.goto("/?auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        // Initial infected is under Advanced on the full page.
+        await page.locator("summary", { hasText: /advanced/i }).click();
+        const slider = page.getByRole("slider", { name: /Initial infected/ });
+        await slider.scrollIntoViewIfNeeded();
+        const track = (await slider.locator("xpath=ancestor::div[contains(@class,'grid') or contains(@class,'flex-col')][1]").boundingBox())!;
+        await page.mouse.move(track.x + track.width / 2, track.y + track.height - 6);
+        await page.waitForTimeout(500);
+        await page.mouse.wheel(0, -100);
+        await expect(slider).toHaveValue("3");
+        await page.mouse.wheel(0, 100);
+        await expect(slider).toHaveValue("1");
+
+        // A scroll of the side panel that started elsewhere and passes over the slider leaves it alone.
+        // (Started over a heading, not a slider: the Advanced summary.)
+        const heading = (await page.locator("summary", { hasText: /advanced/i }).boundingBox())!;
+        await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2);
+        await page.mouse.wheel(0, 40);
+        await page.mouse.move(track.x + track.width / 2, track.y + track.height - 6);
+        await page.mouse.wheel(0, -100);
+        await expect(slider).toHaveValue("1");
+    });
+
+    test("the scroll wheel zooms the network about the pointer; double-click shows it whole again", async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== "desktop", "wheel zoom needs a mouse");
+        await page.goto("/?auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        const host = network(page);
+        const point = (index: number) =>
+            host.evaluate((element, i) => (element as HTMLElement & { pointOf: (i: number) => { x: number; y: number } }).pointOf(i), index);
+        const box = (await host.boundingBox())!;
+        const before = await point(0);
+        const scrollBefore = await page.evaluate(() => window.scrollY);
+
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.wheel(0, -400);
+        await expect(page.getByRole("button", { name: "Show whole network" })).toBeVisible();
+        // People spread out from the pointer, and the page itself didn't scroll.
+        await expect.poll(async () => Math.abs((await point(0)).x - box.width / 2)).toBeGreaterThan(Math.abs(before.x - box.width / 2) * 1.5);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+
+        await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+        await expect(page.getByRole("button", { name: "Show whole network" })).toHaveCount(0);
+        await expect.poll(() => point(0)).toEqual(before);
+    });
+
+    test("vaccinates a share of people with the disease's published vaccine, where there is one", async ({ page }) => {
+        await page.goto("/?disease=measles&auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await flipSwitch(page, "Vaccination");
+        await expect(page.getByText("Vaccinated", { exact: true })).toBeVisible();
+        // Each slider's tooltip gives the published value it starts from, with its sources.
+        expect(await sliderHelp(page, /^Efficacy/)).toMatch(/Measles · 2-dose MMR: ≈ 97% effective.*\[\d+\]/);
+        expect(await sliderHelp(page, /^Coverage/)).toMatch(/≈ 77% of children/);
+        await expect(page.getByRole("group", { name: /with vaccination/ })).toBeVisible();
+        await expect.poll(() => new URL(page.url()).searchParams.get("vaccination")).toBe("1");
+
+        // No licensed SARS vaccine: the toggle is off, with the source saying so.
+        await page
+            .getByRole("radio", { name: "SARS", exact: true })
+            .or(page.getByRole("button", { name: "SARS", exact: true }))
+            .first()
+            .click();
+        await expect(page.getByRole("switch", { name: "Vaccination" })).toBeDisabled();
+        expect(await disabledReason(page, "Vaccination")).toMatch(/No licensed vaccine for SARS\..*\[\d+\]/);
+        await expect(page.getByText("Vaccinated", { exact: true })).toHaveCount(0);
+    });
+
+    test("rebuilds the network at the chosen population size, and keeps it in the URL", async ({ page }) => {
+        await page.goto("/");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await page
+            .getByRole("radio", { name: "5K", exact: true })
+            .or(page.getByRole("button", { name: "5K", exact: true }))
+            .first()
+            .click();
+        await expect(network(page)).toHaveAttribute("data-node-count", "5000", { timeout: 20000 });
+        await expect.poll(() => new URL(page.url()).searchParams.get("people")).toBe("5000");
+    });
+
+    test("always includes the latent period, with its citation", async ({ page }) => {
+        await page.goto("/");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await expect(page.getByText("Exposed", { exact: true }).first()).toBeVisible();
+        expect(await sliderHelp(page, /^Latent/)).toMatch(/COVID-19 \(ancestral\) · ≈ 5\.5 days.*\[\d+\]/);
+        await expect(page.getByRole("group", { name: /deterministic SEIRD/ })).toBeVisible();
+        await expect(page.getByRole("switch", { name: /Exposed/ })).toHaveCount(0);
+    });
+
+    test("offers waning immunity where a disease has a cited half-life or lifelong immunity", async ({ page }) => {
+        await page.goto("/?disease=covid-omicron");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await flipSwitch(page, "Waning immunity");
+        expect(await sliderHelp(page, /^Half-life/, "Waning immunity")).toMatch(/protection against Omicron reinfection/);
+        await expect(page.getByRole("group", { name: /with waning immunity/ })).toBeVisible();
+        await expect.poll(() => new URL(page.url()).searchParams.get("waning")).toBe("1");
+
+        await page
+            .getByRole("radio", { name: "Measles", exact: true })
+            .or(page.getByRole("button", { name: "Measles", exact: true }))
+            .first()
+            .click();
+        // Lifelong immunity: available, both immunity sliders at their end, reading Lifelong.
+        expect(await sliderHelp(page, /^Full for/)).toMatch(/lifelong after infection/);
+        // Full for and Half-life (the vaccine's sliders are hidden while vaccination is off).
+        await expect(page.getByRole("group", { name: "Waning immunity", exact: true }).locator("output", { hasText: "Lifelong" })).toHaveCount(2);
+
+        // No published estimate: unavailable.
+        await page
+            .getByRole("radio", { name: "Ebola", exact: true })
+            .or(page.getByRole("button", { name: "Ebola", exact: true }))
+            .first()
+            .click();
+        expect(await disabledReason(page, "Waning immunity")).toContain("No published estimate for Ebola.");
+        await expect(page.getByRole("switch", { name: "Waning immunity" })).toBeDisabled();
+        await expect(page.getByRole("group", { name: /with waning immunity/ })).toHaveCount(0);
+    });
+
+    test("a link to a large SEIRD setup reopens it paused", async ({ page }) => {
+        await page.goto("/?people=20000&disease=measles&seed=24680");
+        await expect(network(page)).toHaveAttribute("data-node-count", "20000", { timeout: 30000 });
+        await expect(page.getByRole("group", { name: /deterministic SEIRD/ })).toBeVisible();
+        expect(await isPlaying(page)).toBe(false);
+    });
+});
