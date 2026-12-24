@@ -42,7 +42,7 @@ npm run format       # Prettier
 | All copy (English)                                                                     | `src/i18n/messages/en.json`                                                                 |
 | Base components and theme                                                              | `src/components/base/`, `src/styles/`                                                       |
 
-To update the engine, change the commit (or tag) it's pinned to in `package.json` and run `npm install`; its
+To update the engine, run `npm install epidemic-engine@latest`; its
 [changelog](https://github.com/VictorKaraboychev/epidemic-engine/blob/main/CHANGELOG.md) lists what changed. A new
 pathogen there needs its copy here, under `simulator.presets` in `en.json` (`copy.test.ts` checks every pathogen, group
 and caveat has some).
