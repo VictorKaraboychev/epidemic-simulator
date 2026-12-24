@@ -149,7 +149,7 @@ export const runInputs = (setup: SimulationSetup, network: Pick<NetworkInfo, "re
 };
 
 /** The transmission rate in effect (see `runInputs`). */
-export const effectiveBeta = (setup: SimulationSetup, network: NetworkInfo | null) => runInputs(setup, network).beta;
+const effectiveBeta = (setup: SimulationSetup, network: NetworkInfo | null) => runInputs(setup, network).beta;
 
 export const simulationReducer = (state: SimulationState, action: SimulationAction): SimulationState => {
     const { setup } = state;

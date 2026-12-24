@@ -21,14 +21,14 @@ import { useIsVisible } from "@/hooks/use-is-visible";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { useSimulationUrl } from "@/hooks/use-simulation-url";
 import { useSpaceKey } from "@/hooks/use-space-key";
-import { PAGE_LAYOUTS, layoutForAspect } from "@/lib/epidemic/simulation-config";
+import { layoutForAspect } from "@/lib/epidemic/simulation-config";
 
-/** Chart height on the full page (pixels). */
-const PAGE_CHART_HEIGHT = 180;
+/** Chart height (pixels). */
+const CHART_HEIGHT = 180;
 /** The canvas size to assume before it is measured; only its shape matters (it picks the network layout). */
 const INITIAL_CANVAS = { width: 1200, height: 700 };
 
-/** A panel on the page: the site's surface, rounded, with a hairline ring. */
+/** A panel on the page: the surface colour, rounded, with a hairline ring. */
 const PANEL = "rounded-2xl bg-surface ring-1 ring-secondary";
 /** The "Building a network…" status waits this long (milliseconds), so quick builds don't flash it. */
 const BUILDING_DELAY_MS = 1000;
@@ -48,7 +48,7 @@ export const SimulatorPage = () => {
     const canvas = useElementSize(canvasRef, INITIAL_CANVAS);
     const url = useSimulationUrl();
     const simulation = useEpidemicSimulation({
-        layout: layoutForAspect(canvas.width, canvas.height, PAGE_LAYOUTS),
+        layout: layoutForAspect(canvas.width, canvas.height),
         visible: useIsVisible(rootRef),
         startPaused: usePrefersReducedMotion() || url.fromUrl,
         initialSetup: url.initialSetup,
@@ -73,7 +73,7 @@ export const SimulatorPage = () => {
     return (
         <div ref={rootRef} className="flex flex-col gap-4 p-4 md:p-6 lg:h-full lg:flex-row">
             <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" aria-label={t("title")}>
-                <SimulatorHeader simulation={simulation} shareUrl={() => url.shareUrl(setup)} titleAs="h1" title={t("title")} />
+                <SimulatorHeader simulation={simulation} shareUrl={() => url.shareUrl(setup)} />
 
                 <div ref={canvasRef} className={`relative h-[60vh] min-h-72 overflow-hidden lg:h-auto lg:flex-1 ${PANEL}`}>
                     <ContactNetwork
@@ -83,7 +83,6 @@ export const SimulatorPage = () => {
                         editable={simulation.editable}
                         onToggleIndexCase={simulation.toggleIndexCase}
                         dayMs={simulation.dayMs}
-                        zoomable
                     />
                     {simulation.failed && (
                         <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface/90">
@@ -113,8 +112,8 @@ export const SimulatorPage = () => {
                 </div>
 
                 <div className={`p-4 ${PANEL}`}>
-                    <SimulationChart simulation={simulation} height={PAGE_CHART_HEIGHT} bare />
-                    <RunControls simulation={simulation} showSpeed className="mt-3 border-t border-secondary pt-3" />
+                    <SimulationChart simulation={simulation} height={CHART_HEIGHT} />
+                    <RunControls simulation={simulation} className="mt-3 border-t border-secondary pt-3" />
                 </div>
             </section>
 
@@ -132,7 +131,6 @@ export const SimulatorPage = () => {
                     {/* One section: the parameters, the model's optional parts (waning, vaccination, superspreading), then Advanced. */}
                     <ParameterControls
                         simulation={simulation.settings}
-                        advanced
                         beforeAdvanced={<ModelControls simulation={simulation.settings} onOpenSources={openSources} className="mt-1" />}
                     />
                     <PopulationPicker simulation={simulation.settings} onOpenSources={openSources} className="border-t border-secondary pt-5" />

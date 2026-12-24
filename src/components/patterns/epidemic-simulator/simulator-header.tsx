@@ -10,32 +10,27 @@ import type { EpidemicSimulation } from "@/hooks/use-epidemic-simulation";
 import { useShareLink } from "@/hooks/use-share-link";
 import { PERCENT_FORMAT, REPRODUCTION_FORMAT } from "@/utils/format/number";
 
-/** The simulator's id for `aria-labelledby`. */
-export const SIMULATOR_TITLE_ID = "simulator-title";
-
 /** A readout: its label above the value on phones, beside it from `sm`. */
 const READOUT = "flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-2";
 
 interface SimulatorHeaderProps {
     simulation: EpidemicSimulation;
-    /** The page's main heading on the full simulator; a section heading in the home card. */
-    titleAs?: "h1" | "h2";
-    title?: string;
     /** A link to the current setup. */
     shareUrl: () => string;
 }
 
 /** Compact header: title with its explanation in a tooltip, live readouts and the share button on the right. */
-export const SimulatorHeader = ({ simulation, shareUrl, titleAs = "h2", title }: SimulatorHeaderProps) => {
+export const SimulatorHeader = ({ simulation, shareUrl }: SimulatorHeaderProps) => {
     const t = useTranslations("simulator");
+    const tPage = useTranslations("page");
     const format = useFormatter();
     const { frame, r0, re, deaths, deathShare } = simulation;
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="flex items-center gap-1.5">
-                <Heading id={SIMULATOR_TITLE_ID} size="title" as={titleAs}>
-                    {title ?? t("title")}
+                <Heading size="title" as="h1">
+                    {tPage("title")}
                 </Heading>
                 <InfoTooltip label={t("infoLabel")} title={t("title")} description={t("description")} />
             </div>

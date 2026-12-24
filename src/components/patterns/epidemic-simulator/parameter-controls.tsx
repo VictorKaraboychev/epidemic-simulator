@@ -5,7 +5,6 @@ import { Disclosure } from "@/components/base/disclosure/disclosure";
 import { Overline } from "@/components/base/heading/heading";
 import { InfoTooltip } from "@/components/base/info-tooltip/info-tooltip";
 import { Slider, SliderGroup } from "@/components/base/slider/slider";
-import { InfectionTimeline } from "@/components/patterns/epidemic-simulator/infection-timeline";
 import { useParameterHelp } from "@/components/patterns/epidemic-simulator/parameter-help";
 import { compartmentColor } from "@/components/patterns/epidemic-simulator/sird-style";
 import type { SimulationSettings } from "@/hooks/use-epidemic-simulation";
@@ -39,21 +38,18 @@ const KEYS = {
 };
 
 /**
- * The Parameters column. The full page (`advanced`) groups every setting the same way: a titled group (with an (i)
- * where it needs explaining) of one-line rows, each with its key, track and value: the periods, infectiousness,
- * fatality, then the model's optional parts (`beforeAdvanced`, each a group with its switch), then the settings presets
- * usually take care of under Advanced. The home card keeps its compact mix (no room for groups).
+ * The Parameters column. Every setting is grouped the same way: a titled group (with an (i) where it needs explaining)
+ * of one-line rows, each with its key, track and value: the periods, infectiousness, fatality, then the model's
+ * optional parts (`beforeAdvanced`, each a group with its switch), then the settings presets usually take care of
+ * under Advanced.
  */
 export const ParameterControls = ({
     simulation,
     className,
-    advanced = false,
     beforeAdvanced,
 }: {
     simulation: SimulationSettings;
     className?: string;
-    /** The full page's grouped layout (see above); the home card's when false. */
-    advanced?: boolean;
     /** More groups (the model's optional parts) before Advanced, which ends the section. */
     beforeAdvanced?: ReactNode;
 }) => {
@@ -63,100 +59,70 @@ export const ParameterControls = ({
     const format = useFormatter();
     const tModel = useTranslations("simulator.model");
     const periodsLabel = t("periods");
-    const periodsInfo = (description: ReactNode) => (
-        <InfoTooltip label={t("periodsInfoLabel", { label: periodsLabel })} title={periodsLabel} description={description} />
-    );
     const row = { layout: "inline" as const };
-    const periods = (
-        <>
-            <Slider
-                {...row}
-                label={tModel("latentDays")}
-                labelSuffix={tModel("latentDaysSuffix")}
-                labelIcon={KEYS.latent}
-                color={compartmentColor("e")}
-                {...paramSlider(simulation, "latentDays", help)}
-            />
-            <Slider
-                {...row}
-                label={t("recovers")}
-                labelSuffix={t("recoveryDays")}
-                labelIcon={KEYS.recovers}
-                color={compartmentColor("r")}
-                {...paramSlider(simulation, "recoveryDays", help)}
-            />
-            <Slider
-                {...row}
-                label={t("dies")}
-                labelSuffix={t("deathDays")}
-                labelIcon={KEYS.dies}
-                color={compartmentColor("d")}
-                {...paramSlider(simulation, "deathDays", help)}
-            />
-        </>
-    );
-
-    if (advanced) {
-        return (
-            <div className={cx("flex flex-col gap-5", className)}>
-                <Overline>{t("label")}</Overline>
-                <SliderGroup label={periodsLabel} info={periodsInfo(t("periodsInfo"))}>
-                    {periods}
-                </SliderGroup>
-                <SliderGroup label={t("infectiousness")}>
-                    <Slider
-                        {...row}
-                        label={t("halfLife")}
-                        labelSuffix={t("halfLifeSuffix")}
-                        labelIcon={KEYS.fades}
-                        color={compartmentColor("i")}
-                        formatValue={(value) => (value >= PARAMETERS.infectiousnessHalfLife.max ? t("fadesFlat") : format.number(value, DAYS_FORMAT))}
-                        {...paramSlider(simulation, "infectiousnessHalfLife", help)}
-                    />
-                </SliderGroup>
-                <SliderGroup label={t("fatality")}>
-                    {/* A log scale (0.001%–90%, 0 at the very left): published rates span four orders of magnitude. */}
-                    <Slider
-                        {...row}
-                        label={t("fatalityShort")}
-                        labelSuffix={t("ifr")}
-                        labelIcon={KEYS.dies}
-                        color={compartmentColor("d")}
-                        logarithmic={IFR_LOG_SCALE}
-                        {...paramSlider(simulation, "ifr", help)}
-                    />
-                </SliderGroup>
-                {beforeAdvanced}
-                <Disclosure label={t("advanced")}>
-                    <div className="mt-3 flex flex-col gap-1">
-                        <Slider {...row} label={t("betaShort")} labelSuffix={t("beta")} {...paramSlider(simulation, "beta", help)} />
-                        <Slider {...row} label={t("contactsShort")} labelSuffix={t("contacts")} {...paramSlider(simulation, "contacts", help)} />
-                        <Slider {...row} label={t("initialShort")} labelSuffix={t("initialCases")} {...paramSlider(simulation, "initialCases", help)} />
-                    </div>
-                </Disclosure>
-            </div>
-        );
-    }
-
     return (
-        <div className={cx("flex flex-col gap-3.5", className)}>
+        <div className={cx("flex flex-col gap-5", className)}>
             <Overline>{t("label")}</Overline>
-            <Slider label={t("beta")} {...paramSlider(simulation, "beta", help)} />
-            {/* How long each stage lasts, in order: latent, then infectious, split by outcome; the timeline in the tooltip. */}
             <SliderGroup
                 label={periodsLabel}
-                info={periodsInfo(
-                    <>
-                        {t("periodsInfo")}
-                        <InfectionTimeline simulation={simulation} inTooltip />
-                    </>,
-                )}
+                info={<InfoTooltip label={t("periodsInfoLabel", { label: periodsLabel })} title={periodsLabel} description={t("periodsInfo")} />}
             >
-                {periods}
+                <Slider
+                    {...row}
+                    label={tModel("latentDays")}
+                    labelSuffix={tModel("latentDaysSuffix")}
+                    labelIcon={KEYS.latent}
+                    color={compartmentColor("e")}
+                    {...paramSlider(simulation, "latentDays", help)}
+                />
+                <Slider
+                    {...row}
+                    label={t("recovers")}
+                    labelSuffix={t("recoveryDays")}
+                    labelIcon={KEYS.recovers}
+                    color={compartmentColor("r")}
+                    {...paramSlider(simulation, "recoveryDays", help)}
+                />
+                <Slider
+                    {...row}
+                    label={t("dies")}
+                    labelSuffix={t("deathDays")}
+                    labelIcon={KEYS.dies}
+                    color={compartmentColor("d")}
+                    {...paramSlider(simulation, "deathDays", help)}
+                />
             </SliderGroup>
-            <Slider label={t("ifr")} color={compartmentColor("d")} logarithmic={IFR_LOG_SCALE} {...paramSlider(simulation, "ifr", help)} />
-            <Slider label={t("contacts")} {...paramSlider(simulation, "contacts", help)} />
-            <Slider label={t("initialCases")} {...paramSlider(simulation, "initialCases", help)} />
+            <SliderGroup label={t("infectiousness")}>
+                <Slider
+                    {...row}
+                    label={t("halfLife")}
+                    labelSuffix={t("halfLifeSuffix")}
+                    labelIcon={KEYS.fades}
+                    color={compartmentColor("i")}
+                    formatValue={(value) => (value >= PARAMETERS.infectiousnessHalfLife.max ? t("fadesFlat") : format.number(value, DAYS_FORMAT))}
+                    {...paramSlider(simulation, "infectiousnessHalfLife", help)}
+                />
+            </SliderGroup>
+            <SliderGroup label={t("fatality")}>
+                {/* A log scale (0.001%–90%, 0 at the very left): published rates span four orders of magnitude. */}
+                <Slider
+                    {...row}
+                    label={t("fatalityShort")}
+                    labelSuffix={t("ifr")}
+                    labelIcon={KEYS.dies}
+                    color={compartmentColor("d")}
+                    logarithmic={IFR_LOG_SCALE}
+                    {...paramSlider(simulation, "ifr", help)}
+                />
+            </SliderGroup>
+            {beforeAdvanced}
+            <Disclosure label={t("advanced")}>
+                <div className="mt-3 flex flex-col gap-1">
+                    <Slider {...row} label={t("betaShort")} labelSuffix={t("beta")} {...paramSlider(simulation, "beta", help)} />
+                    <Slider {...row} label={t("contactsShort")} labelSuffix={t("contacts")} {...paramSlider(simulation, "contacts", help)} />
+                    <Slider {...row} label={t("initialShort")} labelSuffix={t("initialCases")} {...paramSlider(simulation, "initialCases", help)} />
+                </div>
+            </Disclosure>
         </div>
     );
 };

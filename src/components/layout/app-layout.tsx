@@ -4,7 +4,7 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 /** Where the code lives. */
-export const REPOSITORY_URL = "https://github.com/VictorKaraboychev/epidemic-simulator";
+const REPOSITORY_URL = "https://github.com/VictorKaraboychev/epidemic-simulator";
 /** The authors' GitHub profiles, linked from their names in the header. */
 const AUTHORS = {
     victor: "https://github.com/VictorKaraboychev",

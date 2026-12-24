@@ -1,6 +1,6 @@
 import type { CompartmentStyle } from "@/components/patterns/epidemic-simulator/sird-style";
 
-/** The network's colours, read from the site's CSS tokens so the WebGL drawing follows the theme. */
+/** The network's colours, read from the app's CSS tokens so the WebGL drawing follows the theme. */
 export interface NetworkPalette {
     /** One colour per compartment, in model order. */
     compartments: number[];

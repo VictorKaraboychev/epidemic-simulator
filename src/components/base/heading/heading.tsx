@@ -1,14 +1,8 @@
 import type { ComponentPropsWithoutRef, ElementType } from "react";
 import { cx, sortCx } from "@/utils/cx";
 
-export const HEADING_STYLES = sortCx({
-    /** Hero name. One per page at most. */
-    display: "font-serif text-[3.5rem] leading-[0.95] tracking-[-0.02em] text-primary sm:text-7xl lg:text-8xl",
-    /** Page title (h1) on interior pages. */
-    page: "font-serif text-[2.75rem] leading-[1.05] tracking-[-0.01em] text-primary md:text-7xl",
-    /** Section title (h2). */
-    section: "font-serif text-3xl leading-tight text-primary md:text-4xl",
-    /** Card and list-item titles. Sans, for scanning. */
+const HEADING_STYLES = sortCx({
+    /** The page's title. */
     title: "text-lg leading-snug font-semibold text-pretty text-primary",
     /** Small titles inside dense lists. */
     subtitle: "text-md leading-snug font-semibold text-primary",
@@ -17,9 +11,6 @@ export const HEADING_STYLES = sortCx({
 type HeadingSize = keyof typeof HEADING_STYLES;
 
 const DEFAULT_ELEMENT: Record<HeadingSize, ElementType> = {
-    display: "h1",
-    page: "h1",
-    section: "h2",
     title: "h3",
     subtitle: "h4",
 };
@@ -30,7 +21,7 @@ type HeadingProps = ComponentPropsWithoutRef<"h2"> & {
     as?: "h1" | "h2" | "h3" | "h4" | "p";
 };
 
-export const Heading = ({ size = "section", as, className, ...props }: HeadingProps) => {
+export const Heading = ({ size = "title", as, className, ...props }: HeadingProps) => {
     const Component = as ?? DEFAULT_ELEMENT[size];
     return <Component {...props} className={cx(HEADING_STYLES[size], className)} />;
 };

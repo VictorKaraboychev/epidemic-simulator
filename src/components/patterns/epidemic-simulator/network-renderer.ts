@@ -19,9 +19,9 @@
  *   biggest superspreaders get halos.
  *
  * The network lives in world units; the view stretches it to fill the canvas (dots and lines keep their size), so
- * resizing never rebuilds it. Where zooming is on (the full simulator), the scroll wheel zooms about the pointer and
- * dragging pans; double-click shows the whole network again. Compartment looks come from the model (`CompartmentStyle`)
- * and colours from the site's CSS tokens, following the light/dark theme. Loaded lazily (Pixi is a large chunk).
+ * resizing never rebuilds it. The scroll wheel zooms about the pointer and dragging pans; double-click shows the whole
+ * network again. Compartment looks come from the model (`CompartmentStyle`) and colours from the app's CSS tokens,
+ * following the light/dark theme. Loaded lazily (Pixi is a large chunk).
  */
 import { SUPERSPREADER_MIN_INFECTED, SpatialGrid } from "epidemic-engine/advanced";
 import { Application, Container, Geometry, Graphics, Mesh, type Shader, Text } from "pixi.js";
@@ -194,7 +194,6 @@ export class NetworkRenderer {
     private markScale = 0;
     /** The view changed: reposition everything before the next frame (wheel events come faster than frames). */
     private viewChanged = false;
-    private zoomable = false;
     private onViewChange: (zoom: number) => void = () => {};
     /** A press that may become a drag: where it started, the view then, and whether it has moved far enough to pan. */
     private press: { x: number; y: number; view: View; panning: boolean } | null = null;
@@ -293,7 +292,7 @@ export class NetworkRenderer {
             if (person >= 0) this.onPick(person);
         };
         const onWheel = (event: WheelEvent) => {
-            if (!this.zoomable || !this.network) return;
+            if (!this.network) return;
             // Zoom the network, not the page (a trackpad pinch arrives as a wheel event with ctrlKey).
             event.preventDefault();
             const rect = canvas.getBoundingClientRect();
@@ -304,7 +303,7 @@ export class NetworkRenderer {
             );
         };
         const onDown = (event: PointerEvent) => {
-            if (!this.zoomable || this.view.k <= 1 || event.button !== 0) return;
+            if (this.view.k <= 1 || event.button !== 0) return;
             this.press = { x: event.clientX, y: event.clientY, view: this.view, panning: false };
             canvas.setPointerCapture(event.pointerId);
         };
@@ -317,9 +316,7 @@ export class NetworkRenderer {
             this.press = null;
             if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
         };
-        const onDoubleClick = () => {
-            if (this.zoomable) this.resetView();
-        };
+        const onDoubleClick = () => this.resetView();
         canvas.addEventListener("pointermove", onMove);
         canvas.addEventListener("pointerleave", onLeave);
         canvas.addEventListener("pointerdown", onDown);
@@ -513,12 +510,9 @@ export class NetworkRenderer {
         if (!editable) this.setHovered(-1);
     }
 
-    /** Turns scroll-wheel zoom and drag-to-pan on or off; `onViewChange` hears the zoom (1 = whole network). */
-    setZoomable(zoomable: boolean, onViewChange: (zoom: number) => void) {
-        this.onViewChange = onViewChange;
-        if (zoomable === this.zoomable) return;
-        this.zoomable = zoomable;
-        if (!zoomable) this.resetView();
+    /** Hears the zoom when it changes (1 = whole network). */
+    setOnZoom(onZoom: (zoom: number) => void) {
+        this.onViewChange = onZoom;
     }
 
     /** Shows the whole network again. */
@@ -891,7 +885,7 @@ export class NetworkRenderer {
         if (node === this.hovered) return;
         const previous = this.hovered;
         this.hovered = node;
-        if (!this.press?.panning) this.app.canvas.style.cursor = node >= 0 ? "pointer" : this.zoomable && this.view.k > 1 ? "grab" : "";
+        if (!this.press?.panning) this.app.canvas.style.cursor = node >= 0 ? "pointer" : this.view.k > 1 ? "grab" : "";
         const now = performance.now();
         for (const changed of [previous, node]) if (changed >= 0 && this.frame && this.shown[changed] !== NOT_SHOWN) this.restyle(changed, now, false);
         this.requestRender();

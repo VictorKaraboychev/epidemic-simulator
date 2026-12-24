@@ -1,0 +1,74 @@
+/* The app's own tokens, layered on top of the Untitled UI theme. */
+
+@theme static {
+    /* Page canvas and raised surfaces. Light mode reads like warm paper. */
+    --color-page: var(--color-neutral-50);
+    --color-surface: var(--color-white);
+    --color-surface-muted: var(--color-neutral-100);
+
+    /*
+     * SIRD palette: susceptible gray, infected red, recovered green, died violet. Checked with the dataviz palette
+     * validator against white and the dark surface: red and green are split by lightness as well as hue,
+     * so they stay apart under protanopia and deuteranopia (ΔE 8.5 light / 6.7 dark, with direct labels).
+     */
+    --color-sir-s: rgb(184 179 170);
+    /*
+     * Exposed (infected, not yet infectious; SEIRD only): orange, lighter than the red so the two separate by
+     * lightness under colour blindness (ΔE ≥ 12.9 to every other colour light, ≥ 12 dark), and drawn as rings so
+     * it also reads by shape. In dark mode it sits above the palette's lightness band: any dimmer orange merges with
+     * red for red–green colour blindness.
+     */
+    --color-sir-e: rgb(251 154 9);
+    /* Vaccinated: light blue, validated with the others for colour blindness (all pairs). */
+    --color-sir-v: rgb(74 163 232);
+    --color-sir-i: rgb(233 87 59);
+    --color-sir-r: rgb(11 107 90);
+    /*
+     * Died: a mid violet, lighter than the dark green so recovered and died are split by lightness too
+     * (ΔE 27 normal, 18 deuteranopia; 4.3:1 on white). Validated as a 4-colour set; drawn as ✕ marks.
+     */
+    --color-sir-d: rgb(155 95 208);
+    --color-sir-edge: var(--color-neutral-200);
+}
+
+/* A slim scrollbar in the theme's border colour on a transparent track, so a scrolling panel keeps its rounded corners. */
+@utility scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-primary) transparent;
+}
+
+@layer base {
+    /* Native scrollbars and form controls follow the app's theme, not just the system's. */
+    :root {
+        color-scheme: light;
+    }
+
+    .dark-mode {
+        color-scheme: dark;
+        --color-page: var(--color-neutral-950);
+        --color-surface: rgb(24 23 20);
+        --color-surface-muted: var(--color-neutral-900);
+
+        --color-sir-s: rgb(103 99 92);
+        --color-sir-e: rgb(249 168 62);
+        --color-sir-v: rgb(114 184 240);
+        --color-sir-i: rgb(225 75 57);
+        --color-sir-r: rgb(42 168 132);
+        --color-sir-d: rgb(140 118 201);
+        --color-sir-edge: var(--color-neutral-800);
+    }
+
+    html {
+        background-color: var(--color-page);
+    }
+
+    ::selection {
+        background-color: var(--color-brand-200);
+        color: var(--color-brand-950);
+    }
+
+    .dark-mode ::selection {
+        background-color: var(--color-brand-800);
+        color: var(--color-brand-50);
+    }
+}

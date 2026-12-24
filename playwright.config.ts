@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 5180;
 
 /**
- * Browser tests for the epidemic simulator and the site shell. Starts the dev server itself.
+ * Browser tests for the simulator. Starts the dev server itself.
  * Uses the installed Chrome (`channel: "chrome"`) so no browser download is needed locally; CI can use Playwright's.
  */
 export default defineConfig({

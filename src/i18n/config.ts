@@ -1,6 +1,6 @@
 import en from "@/i18n/messages/en.json";
 
-export const LOCALES = ["en"] as const;
+const LOCALES = ["en"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";

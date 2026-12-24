@@ -16,8 +16,6 @@ interface ContactNetworkProps {
     /** During setup, clicking a person toggles them as an initial infected. */
     editable: boolean;
     onToggleIndexCase: (node: number) => void;
-    /** Scroll-wheel zoom and drag-to-pan (the full simulator; the home figure leaves the wheel to the page). */
-    zoomable?: boolean;
     /** Milliseconds per simulated day, so colour changes keep up at fast speeds. */
     dayMs?: number;
 }
@@ -29,7 +27,7 @@ const loadRenderer = () => import("@/components/patterns/epidemic-simulator/netw
  * The contact network, drawn with WebGL by `NetworkRenderer` (loaded on demand). This component only hands it data:
  * the network when it is rebuilt, and each day's compartments. Fills its parent.
  */
-export const ContactNetwork = ({ model, network, frame, editable, onToggleIndexCase, zoomable = false, dayMs = Infinity }: ContactNetworkProps) => {
+export const ContactNetwork = ({ model, network, frame, editable, onToggleIndexCase, dayMs = Infinity }: ContactNetworkProps) => {
     const t = useTranslations("figure");
     const hostRef = useRef<HTMLDivElement>(null);
     const [renderer, setRenderer] = useState<NetworkRenderer | null>(null);
@@ -74,14 +72,14 @@ export const ContactNetwork = ({ model, network, frame, editable, onToggleIndexC
         if (network && frame) renderer?.setFrame(frame);
     }, [renderer, network, frame]);
     useEffect(() => renderer?.setInteraction(editable, onToggleIndexCase), [renderer, editable, onToggleIndexCase]);
-    useEffect(() => renderer?.setZoomable(zoomable, setZoom), [renderer, zoomable]);
+    useEffect(() => renderer?.setOnZoom(setZoom), [renderer]);
     useEffect(() => renderer?.setLabel(label), [renderer, label]);
     useEffect(() => renderer?.setReducedMotion(reducedMotion), [renderer, reducedMotion]);
     useEffect(() => renderer?.setDayMs(dayMs), [renderer, dayMs]);
 
     return (
         <div ref={hostRef} data-ready={renderer && frame ? "true" : undefined} className="relative h-full w-full">
-            {zoomable && zoom > 1 && (
+            {zoom > 1 && (
                 // Icon only, so it covers little of the network; the tooltip names it (double-click does the same).
                 <Tooltip title={t("resetZoom")} description={t("resetZoomDescription")} placement="left">
                     <Button

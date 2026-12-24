@@ -9,7 +9,6 @@ import {
     compileModel,
     deterministicCurve,
     estimateR0,
-    peakInfections,
     shiftTheory,
     theoryEndDay,
     treeCurve,
@@ -51,10 +50,10 @@ interface UseEpidemicSimulationOptions {
     initialSetup?: Partial<SimulationSetup>;
 }
 
-/** The chart's x-axis span: until the theory predicts 0 infected (the simulation extends it if it runs longer). */
 /** How often the measured pace is passed on (milliseconds). */
 const RATE_REPORT_MS = 250;
 
+/** The chart's x-axis span: until the theory predicts 0 infected (the simulation extends it if it runs longer). */
 const chartSpan = (theoryEnd: number) => Math.max(MIN_CHART_DAYS, theoryEnd);
 
 /** Wait this long after settings change before measuring early growth (a slider being dragged settles first). */
@@ -335,14 +334,9 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
         re: frame ? (r0 * frame.susceptible) / Math.max(1, frame.states.length) : r0,
         theory,
         chartDays,
-        peak: history ? peakInfections(history) : { count: 0, day: 0 },
-        /** Share of people ever infected. */
-        everInfected: frame ? frame.everInfected / people : 0,
         deaths,
         /** Deaths ÷ everyone ever infected (a lower bound mid-run: some of today's infected will still die). */
         deathShare: frame && frame.everInfected > 0 ? deaths / frame.everInfected : 0,
-        /** Share of infections caused by the most infectious 20% of cases (null with too few cases). */
-        topCasesShare: frame?.topCasesShare ?? null,
         /** Simulated days a second: as chosen, and as actually reached while playing (null otherwise). */
         speed,
         actualSpeed,

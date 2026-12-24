@@ -4,7 +4,6 @@ import { useFormatter, useTranslations } from "use-intl";
 import { type CompartmentLabel, compartmentColor } from "@/components/patterns/epidemic-simulator/sird-style";
 import type { SimulationSettings } from "@/hooks/use-epidemic-simulation";
 import { modelOf, modelParams } from "@/lib/epidemic/simulation-config";
-import { cx } from "@/utils/cx";
 import { DAYS_FORMAT } from "@/utils/format/number";
 
 const WIDTH = 300;
@@ -58,19 +57,10 @@ const placeLabels = (candidates: { text: string; spots: { x: number; y: number; 
  * An infection's course from the moment of exposure, for the current settings: on each day, the share of infected
  * people who are latent, infectious, recovered or dead (stacked, so each day's column adds to one), and how infectious
  * those who are infectious are on average (the line, full height as they become infectious: level when infectiousness
- * doesn't fade; the dashed mark, the mean generation interval). Moving
- * any period, the share who die or how fast infectiousness fades reshapes it at once. `inTooltip`: sized and coloured
- * for the dark tooltip (text in the tooltip's own colour).
+ * doesn't fade; the dashed mark, the mean generation interval). Moving any period, the share who die or how fast
+ * infectiousness fades reshapes it at once.
  */
-export const InfectionTimeline = ({
-    simulation,
-    inTooltip = false,
-    className,
-}: {
-    simulation: SimulationSettings;
-    inTooltip?: boolean;
-    className?: string;
-}) => {
+export const InfectionTimeline = ({ simulation }: { simulation: SimulationSettings }) => {
     const t = useTranslations("simulator.controls");
     const tFigure = useTranslations("figure");
     const format = useFormatter();
@@ -152,7 +142,7 @@ export const InfectionTimeline = ({
     const meanX = x(mean) + 4 + meanWidth <= WIDTH ? x(mean) + 4 : x(mean) - 4 - meanWidth >= 0 ? x(mean) - 4 - meanWidth : WIDTH - meanWidth;
 
     return (
-        <figure className={cx(inTooltip ? "mt-2 w-62" : "w-full", className)}>
+        <figure className="w-full">
             <svg
                 viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                 className="block h-auto w-full overflow-visible"
@@ -186,7 +176,7 @@ export const InfectionTimeline = ({
                         y={label.y}
                         dy="0.32em"
                         textAnchor={label.anchor}
-                        className={cx("font-mono text-[10px]", inTooltip ? "fill-current" : "fill-text-secondary")}
+                        className={"fill-text-secondary font-mono text-[10px]"}
                     >
                         {label.text}
                     </text>
@@ -216,7 +206,7 @@ export const InfectionTimeline = ({
                     strokeWidth={1}
                     strokeDasharray="3 3"
                 />
-                <text x={meanX} y={curveTop + 8} textAnchor="start" className={cx("font-mono text-[10px]", inTooltip ? "fill-current" : "fill-text-tertiary")}>
+                <text x={meanX} y={curveTop + 8} textAnchor="start" className={"fill-text-tertiary font-mono text-[10px]"}>
                     {meanText}
                 </text>
                 {[0, Math.round(shown / 2), shown].map((day, i) => (
@@ -225,13 +215,13 @@ export const InfectionTimeline = ({
                         x={x(day)}
                         y={HEIGHT - 2}
                         textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}
-                        className={cx("font-mono text-[10px]", inTooltip ? "fill-current opacity-70" : "fill-text-quaternary")}
+                        className={"fill-text-quaternary font-mono text-[10px]"}
                     >
                         {i === 0 ? t("profileExposure") : i === 2 ? t("profileDays", { days: day }) : day}
                     </text>
                 ))}
             </svg>
-            <figcaption className={cx("mt-1 text-xs", inTooltip ? "opacity-80" : "text-tertiary")}>{t("profileCaption")}</figcaption>
+            <figcaption className={"mt-1 text-xs text-tertiary"}>{t("profileCaption")}</figcaption>
         </figure>
     );
 };

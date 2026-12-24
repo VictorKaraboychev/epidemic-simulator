@@ -74,11 +74,10 @@ describe("resolveSetup", () => {
 
 describe("network layouts", () => {
     it("pick the closest shape, so small resizes keep the same network", () => {
-        expect(layoutForAspect(1152, 176).id).toBe("wide");
-        expect(layoutForAspect(1000, 176).id).toBe("wide");
-        expect(layoutForAspect(700, 176).id).toBe("banner");
-        expect(layoutForAspect(700, 320).id).toBe("landscape");
-        expect(layoutForAspect(375, 320).id).toBe("portrait");
+        expect(layoutForAspect(1008, 437).id).toBe("wide");
+        expect(layoutForAspect(1000, 600).id).toBe("wide");
+        expect(layoutForAspect(700, 600).id).toBe("square");
+        expect(layoutForAspect(380, 480).id).toBe("tall");
     });
 });
 

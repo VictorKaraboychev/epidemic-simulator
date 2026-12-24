@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { SimulationEngine } from "./engine";
 import { networkConfigOf, runInputs } from "./machine";
-import { MAX_THEORY_DAYS, PAGE_LAYOUTS, effectiveFeatures, modelOf, modelParams, resolveSetup } from "./simulation-config";
+import { MAX_THEORY_DAYS, NETWORK_LAYOUTS, effectiveFeatures, modelOf, modelParams, resolveSetup } from "./simulation-config";
 
 const peakOf = (series: Float64Array) => series.reduce((best, value, day) => (value > series[best] ? day : best), 0);
 
@@ -19,7 +19,7 @@ describe("early growth", () => {
     it("times measles' reference curve to the network, where outbreaks run ahead of a well-mixed population", () => {
         const setup = resolveSetup({ presetId: PathogenId.Measles, people: 20_000, seed: 31 }, true);
         const engine = new SimulationEngine();
-        const info = engine.configure(networkConfigOf(setup, PAGE_LAYOUTS[0]));
+        const info = engine.configure(networkConfigOf(setup, NETWORK_LAYOUTS[0]));
         const { beta, dispersion } = runInputs(setup, info);
         const runParams = { ...setup.params, beta, dispersion };
         const growth = engine.measureGrowth({ features: effectiveFeatures(setup), params: runParams, beta, seed: setup.seed, initialCases: 1, vaccinated: 0 })!;

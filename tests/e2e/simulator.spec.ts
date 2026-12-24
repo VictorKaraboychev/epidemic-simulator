@@ -103,7 +103,7 @@ test.describe("epidemic simulator", () => {
         test.skip(testInfo.project.name !== "desktop", "needs a mouse wheel");
         await page.goto("/?auto=0");
         await expect(page.locator("[data-ready=true]")).toBeVisible();
-        // Initial infected is under Advanced on the full page.
+        // Initial infected is under Advanced.
         await page.locator("summary", { hasText: /advanced/i }).click();
         const slider = page.getByRole("slider", { name: /Initial infected/ });
         await slider.scrollIntoViewIfNeeded();
