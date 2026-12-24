@@ -12,10 +12,13 @@ import {
     type EpidemicState,
     type ModelFeatures,
     type Network,
+    Pathogen,
+    type PathogenId,
     type Random,
     type Rates,
     type ReproductionCurve,
     type SeirdModel,
+    type SeirdModelParams,
     advanceEpidemic,
     compileModel,
     createChangeLog,
@@ -36,7 +39,8 @@ import {
     takeChanges,
     vaccinationOrder,
 } from "epidemic-engine/advanced";
-import { MAX_SUPERSPREADERS, type NetworkConfig, buildSimulationNetwork, dotRadii, networkKey } from "./catalog";
+import { fatalityScale } from "./ages";
+import { MAX_SUPERSPREADERS, type NetworkConfig, buildSimulationPopulation, dotRadii, networkKey } from "./catalog";
 import { DEFAULT_PARAMS, type SimulationParams, modelParams } from "./simulation-config";
 
 /** What the view needs of a network, as flat arrays (the contact lists stay with the engine). */
@@ -110,6 +114,8 @@ export interface StartRequest {
     /** The parameters in effect at the start, so day 0's frame (who is protected, Rₑ) is right before the first step. */
     params?: SimulationParams;
     beta?: number;
+    /** The pathogen whose rates by age decide who dies (`params.ifr` is then the average); null: one rate for everyone. */
+    agePathogen?: PathogenId | null;
 }
 
 /** What to measure early growth for (see `measureEarlyGrowth`): the run's model, parameters and start. */
@@ -120,6 +126,8 @@ export interface GrowthRequest {
     seed: number;
     initialCases: number;
     vaccinated: number;
+    /** See `StartRequest`. */
+    agePathogen?: PathogenId | null;
 }
 
 export interface StepRequest {
@@ -127,6 +135,8 @@ export interface StepRequest {
     params: SimulationParams;
     beta: number;
     days: number;
+    /** See `StartRequest`. */
+    agePathogen?: PathogenId | null;
 }
 
 /** Up to this many people the run summary is counted every frame; beyond, every `SUMMARY_INTERVAL_MS`. */
@@ -168,6 +178,10 @@ export class SimulationEngine {
     private network: Network | null = null;
     private info: NetworkInfo | null = null;
     private population = 0;
+    /** Each person's age. */
+    private ages: Uint8Array = new Uint8Array(0);
+    /** Each person's fatality relative to the average for a pathogen (kept until the network or pathogen changes). */
+    private scale: { pathogen: PathogenId; values: Float32Array } | null = null;
     private state: EpidemicState | null = null;
     private random: Random = Math.random;
     private runKey = "";
@@ -197,12 +211,20 @@ export class SimulationEngine {
         return order;
     }
 
+    /** The model's rates, with each person's own fatality where `pathogen` has it by age (null: the same for everyone). */
+    private ratesFor(model: SeirdModel, params: SeirdModelParams, pathogen: PathogenId | null = null): Rates {
+        if (pathogen && this.scale?.pathogen !== pathogen) this.scale = { pathogen, values: fatalityScale(Pathogen.get(pathogen), this.ages) };
+        return { ...ratesFor(model, params), fatalityScale: pathogen ? this.scale!.values : null };
+    }
+
     /** Builds the network for `config` (or keeps the current one if it is the same). */
     configure(config: NetworkConfig): NetworkInfo {
         const key = networkKey(config);
         if (this.info?.key !== key) {
-            const network = buildSimulationNetwork(config);
+            const { network, ages } = buildSimulationPopulation(config);
             this.network = network;
+            this.ages = ages!;
+            this.scale = null;
             this.population = config.population;
             this.info = {
                 key,
@@ -223,7 +245,7 @@ export class SimulationEngine {
     }
 
     /** A fresh run at day 0 on the current network. */
-    start({ runKey, features, seed, run, indexCases, count, vaccinated, params, beta }: StartRequest): Frame {
+    start({ runKey, features, seed, run, indexCases, count, vaccinated, params, beta, agePathogen }: StartRequest): Frame {
         const network = this.requireNetwork();
         const cases = indexCases ?? seededIndexCases(this.order("index", seed), network, count);
         const vaccinatedPeople = features.vaccination ? seededVaccinated(this.order("vaccination", seed), cases, vaccinated) : [];
@@ -237,7 +259,7 @@ export class SimulationEngine {
         this.fresh = true;
         this.runKey = runKey;
         if (params) this.params = modelParams(params, beta ?? params.beta, this.superspreading);
-        this.rates = ratesFor(this.model, this.params);
+        this.rates = this.ratesFor(this.model, this.params, agePathogen);
         return this.frame();
     }
 
@@ -245,10 +267,10 @@ export class SimulationEngine {
      * How outbreaks with these settings grow early on this network (null if it's too small to tell), to time the
      * reference curve to it. Seeded from the setup's seed, so the same setup always gets the same reference.
      */
-    measureGrowth({ features, params, beta, seed, initialCases, vaccinated }: GrowthRequest): EarlyGrowth | null {
+    measureGrowth({ features, params, beta, seed, initialCases, vaccinated, agePathogen }: GrowthRequest): EarlyGrowth | null {
         const network = this.requireNetwork();
         const model = seirdModel(features);
-        const rates = ratesFor(model, modelParams(params, beta, features.superspreading));
+        const rates = this.ratesFor(model, modelParams(params, beta, features.superspreading), agePathogen);
         const vaccinatedPeople = features.vaccination ? seededVaccinated(this.order("vaccination", seed), [], vaccinated) : [];
         return measureEarlyGrowth(
             model,
@@ -262,11 +284,11 @@ export class SimulationEngine {
     }
 
     /** Advances the current run by `days` (stopping early if it ends). Null if `runKey` isn't the current run. */
-    step({ runKey, params, beta, days }: StepRequest): Frame | null {
+    step({ runKey, params, beta, days, agePathogen }: StepRequest): Frame | null {
         if (runKey !== this.runKey || !this.state) return null;
         const network = this.requireNetwork();
         this.params = modelParams(params, beta, this.superspreading);
-        const rates = ratesFor(this.model, this.params);
+        const rates = this.ratesFor(this.model, this.params, agePathogen);
         this.rates = rates;
         const advanced: Frame["days"] = [];
         for (let day = 0; day < days && infectedCount(this.compiled, this.state.counts) > 0; day++) {
