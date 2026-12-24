@@ -49,9 +49,23 @@ and caveat has some).
 
 ## Shareable links
 
-The epidemic simulator keeps its settings in the query string, so any setup can be shared, e.g.
-`?disease=custom&beta=0.5&recoveryDays=3&deathDays=2.5&ifr=0.05&contacts=6&cases=3&hubs=1&seed=12345&auto=0`.
-Keys: `disease` (a preset id or `custom`), `population`, `cases`, `seed`, and for `custom` also `beta`, `recoveryDays`, `deathDays`, `ifr`, `contacts`; `hubs=1` turns on superspreaders, `auto=0` turns off auto run, `people` (population size), `waning=1` and `vaccination=1` (with `latentDays`, `immunityHalfLife`, `immunityDelay`, `coverage`, `efficacy` and `vaccineHalfLife` for Custom), `run=N` is the Nth replay (each has its own luck) and `infected=12,40` lists people picked by hand. A link reproduces the exact outbreak on screens of the same shape. Invalid values are ignored. The simulator's **Share** button copies such a link for the current setup. The schema lives in `src/hooks/use-simulation-url.ts`; the generic hook is `src/hooks/use-url-state.ts`.
+The simulator keeps its settings in the query string, so any setup can be shared, e.g.
+`?disease=custom&beta=0.5&recoveryDays=3&deathDays=2.5&ifr=0.05&contacts=6&cases=3&superspreading=1&seed=12345&auto=0`.
+
+| Key                                                  | What it sets                                                                                       |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `disease`                                            | A pathogen's id, or `custom`                                                                       |
+| `population`                                         | The population group, e.g. `elderly`                                                               |
+| `people`                                             | How many people (only the sizes offered)                                                           |
+| `cases`, `infected`                                  | How many start infected; or who, picked by hand (`infected=12,40`)                                 |
+| `seed`, `run`                                        | The people, contacts and luck; the Nth replay, each with its own luck                              |
+| `superspreading=1`, `waning=1`, `vaccination=1`      | Turn on optional parts of the model                                                                |
+| `auto=0`                                             | Turns off auto run                                                                                 |
+| `beta`, `recoveryDays`, `ifr`, `contacts` and others | Custom's parameters: each one's `urlKey` in `PARAMETERS` (`src/lib/epidemic/simulation-config.ts`) |
+
+A link reproduces the exact outbreak on screens of the same shape. Invalid values are ignored. The **Share** button
+copies such a link for the current setup. The schema lives in `src/hooks/use-simulation-url.ts`; the generic hook is
+`src/hooks/use-url-state.ts`.
 
 ## Conventions
 

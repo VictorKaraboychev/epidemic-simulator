@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { chartScales, dayAt, linePath, linePoints, placeEndLabels } from "@/components/patterns/epidemic-simulator/chart-geometry";
+import { chartPad, chartScales, dayAt, linePath, linePoints, placeEndLabels } from "@/components/patterns/epidemic-simulator/chart-geometry";
 
 const BOX = { width: 140, height: 120, pad: { top: 10, right: 20, bottom: 10, left: 20 } };
+
+describe("chartPad", () => {
+    it("widens the right side only for counts too long for it", () => {
+        expect(chartPad("250")).toEqual(chartPad("5"));
+        expect(chartPad("1,000,000").right).toBeGreaterThan(chartPad("250").right);
+        // The offset and key, then nine 10px monospace characters (6px each).
+        expect(chartPad("1,000,000").right).toBeGreaterThanOrEqual(18 + 9 * 6);
+    });
+});
 
 describe("chartScales", () => {
     it("maps day 0 and the last day to the plot's edges, and 0 and the whole population to its bottom and top", () => {

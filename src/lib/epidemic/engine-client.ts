@@ -1,6 +1,9 @@
 /**
  * Talks to a `SimulationEngine`: in a Web Worker where the browser has them, otherwise (tests, old browsers) on
  * this thread behind the same asynchronous interface. Calls are answered in order.
+ *
+ * If the worker can't be loaded or crashes, `onLost` is told: its calls are never answered, and the next call starts a
+ * new worker (with no network or run, so the caller has to set those up again).
  */
 import type { EarlyGrowth } from "epidemic-engine/advanced";
 import type { NetworkConfig } from "./catalog";
@@ -29,13 +32,25 @@ const inlineClient = (): EngineClient => {
  * The worker starts on the first call and again after `dispose()`, so a client survives React's development-mode
  * double mount (effects run, clean up, and run again). A fresh worker has no network; the hook re-sends it.
  */
-const workerClient = (): EngineClient => {
+const workerClient = (onLost: () => void): EngineClient => {
     let worker: Worker | null = null;
     const pending = new Map<number, { resolve: (value: never) => void; reject: (error: Error) => void }>();
     let nextId = 0;
+    const dispose = () => {
+        worker?.terminate();
+        worker = null;
+        // Calls to the old worker will never be answered; their callers have already moved on.
+        pending.clear();
+    };
     const ensureWorker = () => {
         if (worker) return worker;
-        worker = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
+        const started = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
+        worker = started;
+        worker.onerror = () => {
+            if (worker !== started) return;
+            dispose();
+            onLost();
+        };
         worker.onmessage = (event: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
             const call = pending.get(event.data.id);
             if (!call) return;
@@ -56,13 +71,8 @@ const workerClient = (): EngineClient => {
         start: (request) => call("start", request),
         step: (request) => call("step", request),
         measureGrowth: (request) => call("measureGrowth", request),
-        dispose: () => {
-            worker?.terminate();
-            worker = null;
-            // Calls to the old worker will never be answered; their callers have already moved on.
-            pending.clear();
-        },
+        dispose,
     };
 };
 
-export const createEngineClient = (): EngineClient => (typeof Worker === "undefined" ? inlineClient() : workerClient());
+export const createEngineClient = (onLost: () => void): EngineClient => (typeof Worker === "undefined" ? inlineClient() : workerClient(onLost));

@@ -13,6 +13,50 @@ test.describe("epidemic simulator", () => {
         await expect.poll(() => isPlaying(page)).toBe(true);
     });
 
+    test("fits phones without scrolling sideways, even with long counts", async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== "mobile", "phone widths");
+        for (const width of [320, 360, 390, 430]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto("/?people=100000&disease=ebola&auto=0");
+            await expect(page.locator("[data-ready=true]")).toBeVisible();
+            // The deaths readout at its longest for this population.
+            await page
+                .locator("dl dd")
+                .last()
+                .locator("span")
+                .first()
+                .evaluate((element) => (element.textContent = "100,000"));
+            expect(await page.evaluate(() => document.documentElement.scrollWidth), `page at ${width}px`).toBe(width);
+        }
+    });
+
+    test("says so when the simulation can't start, and starts it on Try again", async ({ page }) => {
+        let blocked = true;
+        await page.route(/engine\.worker/, (route) => (blocked ? route.abort() : route.continue()));
+        await page.goto("/");
+        await expect(page.getByRole("alert")).toContainText("The simulation stopped working.");
+        await expect(page.getByText(/Building a network/)).toHaveCount(0);
+        blocked = false;
+        await page.getByRole("button", { name: "Try again" }).click();
+        await expect(page.getByRole("alert")).toHaveCount(0);
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await expect.poll(async () => Number(await page.locator("dl dd").first().textContent())).toBeGreaterThan(0);
+    });
+
+    test("says so when the browser can't draw the network, and still runs", async ({ page }) => {
+        await page.addInitScript(() => {
+            for (const canvas of [HTMLCanvasElement.prototype, OffscreenCanvas.prototype]) {
+                const getContext = canvas.getContext as (this: unknown, type: string, ...rest: unknown[]) => unknown;
+                canvas.getContext = function (this: unknown, type: string, ...rest: unknown[]) {
+                    return type.startsWith("webgl") ? null : getContext.call(this, type, ...rest);
+                } as never;
+            }
+        });
+        await page.goto("/");
+        await expect(page.getByText("The network couldn’t be drawn in this browser.")).toBeVisible();
+        await expect.poll(async () => Number(await page.locator("dl dd").first().textContent())).toBeGreaterThan(0);
+    });
+
     test("the header names its authors, linking to their GitHub profiles", async ({ page }) => {
         await page.goto("/");
         await expect(page.getByRole("link", { name: "Victor Karaboychev" })).toHaveAttribute("href", "https://github.com/VictorKaraboychev");

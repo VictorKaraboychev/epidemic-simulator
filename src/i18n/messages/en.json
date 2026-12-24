@@ -376,6 +376,8 @@
         "title": "Epidemic simulator",
         "description": "A stochastic epidemic on a contact network of up to a million people, with pathogens set from published estimates, an optional latent (exposed) period, and every setting in a shareable link.",
         "building": "Building a network of {people} people…",
+        "failed": "The simulation stopped working.",
+        "retry": "Try again",
         "openFull": "Open the full simulator",
         "backToHome": "Back to the home page",
         "timelineTitle": "Course of an infection"

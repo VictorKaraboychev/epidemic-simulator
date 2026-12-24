@@ -6,6 +6,7 @@ import {
     PARAMETERS,
     PARAMETER_KEYS,
     layoutForAspect,
+    maxStepDays,
     measureRate,
     resolveSetup,
     takeDays,
@@ -105,6 +106,17 @@ describe("tick timing", () => {
         // A long stall steps at most 300 ms' worth at a time and carries no more than that: the rest is dropped.
         expect(takeDays(10_000 / timing.dayMs, timing)).toEqual({ days: timing.maxDays, owed: timing.maxDays });
         expect(timing.maxDays).toBe(36);
+    });
+
+    it("takes fewer days at once when they're slow, so a large network keeps moving", () => {
+        const timing = tickTiming(120);
+        expect(maxStepDays(timing, null)).toBe(timing.maxDays);
+        // Quick days: the catch-up limit still holds.
+        expect(maxStepDays(timing, { days: 10, ms: 5 })).toBe(timing.maxDays);
+        // 20 ms a day: 5 days take the 100 ms a step may.
+        expect(maxStepDays(timing, { days: 36, ms: 720 })).toBe(5);
+        // Always at least a day, however slow.
+        expect(maxStepDays(timing, { days: 1, ms: 5000 })).toBe(1);
     });
 });
 

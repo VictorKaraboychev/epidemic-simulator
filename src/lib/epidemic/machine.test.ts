@@ -38,6 +38,22 @@ const harness = (startPaused = true, setup = {}) => {
 };
 
 describe("simulation state machine", () => {
+    it("picks up again after the engine fails: a run that was playing restarts, a paused one waits", () => {
+        for (const playing of [true, false]) {
+            const sim = harness();
+            sim.dispatch({ type: "togglePlay" });
+            sim.tick(3);
+            if (!playing) sim.dispatch({ type: "togglePlay" });
+            sim.dispatch({ type: "engineFailed" });
+            expect(sim.state).toMatchObject({ failed: true, network: null, run: null });
+            sim.dispatch({ type: "retry" });
+            expect(sim.state).toMatchObject({ failed: false, retries: 1 });
+            sim.sync();
+            expect(sim.state.run?.frame.day).toBe(0);
+            expect(sim.state.phase).toBe(playing ? "running" : "setup");
+        }
+    });
+
     it("starts in setup when paused, and plays straight away otherwise", () => {
         expect(harness(true).state.phase).toBe("setup");
         expect(harness(false).state.phase).toBe("running");

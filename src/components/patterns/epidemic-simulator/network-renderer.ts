@@ -255,8 +255,8 @@ export class NetworkRenderer {
             autoDensity: true,
             resolution: window.devicePixelRatio || 1,
             autoStart: false,
-            // The marks are drawn by WebGL programs, so WebGL it is.
-            preference: "webgl",
+            // The marks are drawn by WebGL programs. A list allows nothing else: any other renderer would draw a blank.
+            preference: ["webgl"],
             width: this.host.clientWidth || 1,
             height: this.host.clientHeight || 1,
         });
@@ -653,9 +653,12 @@ export class NetworkRenderer {
     /** Sets a person's target look (and starts its transition unless motion is reduced, the network is large, or this is the first frame). */
     private restyle(node: number, now: number, instant: boolean) {
         const style = this.styles[this.shown[node]];
-        const meshes = this.meshes!;
-        meshes.looks.data[LOOK_BYTES * node + LOOK.shape] = style.shape === "ring" ? SHAPE.ring : style.shape === "cross" ? SHAPE.cross : SHAPE.dot;
-        meshes.looks.touch(node);
+        this.meshes!.looks.data[LOOK_BYTES * node + LOOK.shape] = SHAPE[style.shape];
+        // Crowds never animate, so there is no transition to keep track of: a large outbreak restyles 100,000s a step.
+        if (this.network!.count > MAX_ANIMATED_PEOPLE) {
+            this.writeStyle(node, this.colorOf(node), this.targetScale(node), style.alpha);
+            return;
+        }
         this.fromColor[node] = this.currentColor[node];
         this.fromScale[node] = this.currentScale[node];
         this.fromAlpha[node] = this.currentAlpha[node];
@@ -663,7 +666,7 @@ export class NetworkRenderer {
         this.toScale[node] = this.targetScale(node);
         this.toAlpha[node] = style.alpha;
         this.start[node] = now;
-        const animate = !instant && !this.reducedMotion && this.transitionMs >= MIN_TRANSITION_MS && this.network!.count <= MAX_ANIMATED_PEOPLE;
+        const animate = !instant && !this.reducedMotion && this.transitionMs >= MIN_TRANSITION_MS;
         if (animate) this.animating.add(node);
         else {
             this.animating.delete(node);
@@ -672,13 +675,18 @@ export class NetworkRenderer {
     }
 
     private applyStyle(node: number, t: number) {
-        const meshes = this.meshes!;
         const color = t >= 1 ? this.toColor[node] : mix(this.fromColor[node], this.toColor[node], t);
         const scale = this.fromScale[node] + (this.toScale[node] - this.fromScale[node]) * t;
         const alpha = this.fromAlpha[node] + (this.toAlpha[node] - this.fromAlpha[node]) * t;
         this.currentColor[node] = color;
         this.currentScale[node] = scale;
         this.currentAlpha[node] = alpha;
+        this.writeStyle(node, color, scale, alpha);
+    }
+
+    /** Writes a person's colour, size and opacity for the GPU. */
+    private writeStyle(node: number, color: number, scale: number, alpha: number) {
+        const meshes = this.meshes!;
         writeColor(meshes.colors.data, 4 * node, color, alpha);
         meshes.colors.touch(node);
         meshes.looks.data[LOOK_BYTES * node + LOOK.scale] = Math.min(255, Math.round(scale * LOOK_SCALE_STEPS));

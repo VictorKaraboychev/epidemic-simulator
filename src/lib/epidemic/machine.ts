@@ -54,6 +54,10 @@ export interface SimulationState {
     restarts: number;
     network: NetworkInfo | null;
     run: { frame: Frame; history: History } | null;
+    /** The engine stopped working (it couldn't load, or crashed): nothing runs until a retry builds the network again. */
+    failed: boolean;
+    /** How many times the visitor has retried after a failure. */
+    retries: number;
 }
 
 export type SimulationAction =
@@ -72,7 +76,9 @@ export type SimulationAction =
     | { type: "toggleIndexCase"; node: number }
     | { type: "networkBuilt"; network: NetworkInfo }
     | { type: "runStarted"; frame: Frame }
-    | { type: "dayStepped"; frame: Frame };
+    | { type: "dayStepped"; frame: Frame }
+    | { type: "engineFailed" }
+    | { type: "retry" };
 
 export const initialState = (setup: SimulationSetup, startPaused: boolean): SimulationState => ({
     setup,
@@ -83,6 +89,8 @@ export const initialState = (setup: SimulationSetup, startPaused: boolean): Simu
     restarts: 0,
     network: null,
     run: null,
+    failed: false,
+    retries: 0,
 });
 
 /** The network this setup needs. */
@@ -197,7 +205,7 @@ export const simulationReducer = (state: SimulationState, action: SimulationActi
             return action.people === setup.people ? state : toSetup(state, { ...setup, people: action.people, indexCases: null });
         case "togglePlay": {
             const interacted = { ...state, interacted: true };
-            if (state.phase === "running") return { ...interacted, phase: "paused" };
+            if (state.phase === "running") return { ...interacted, phase: "paused", resume: false };
             if (state.phase === "intermission") return { ...interacted, phase: "finished" };
             // Playing a finished run replays it from the same initial infected.
             if (state.phase === "finished") return replay(interacted);
@@ -218,7 +226,7 @@ export const simulationReducer = (state: SimulationState, action: SimulationActi
             return toSetup(state, { ...setup, indexCases, params: { ...setup.params, initialCases: indexCases.length } });
         }
         case "networkBuilt":
-            return { ...state, network: action.network };
+            return { ...state, network: action.network, failed: false };
         case "runStarted": {
             const { frame } = action;
             const keepPlaying = state.resume || (!state.interacted && state.phase === "running");
@@ -243,5 +251,10 @@ export const simulationReducer = (state: SimulationState, action: SimulationActi
             const phase = over && state.phase === "running" ? (setup.autoRun ? "intermission" : "finished") : state.phase;
             return { ...state, phase, run: { frame, history } };
         }
+        case "engineFailed":
+            // The network and run went with the engine; a run that was playing starts again after a retry.
+            return { ...state, failed: true, network: null, run: null, resume: state.resume || state.phase === "running" || state.phase === "intermission" };
+        case "retry":
+            return { ...state, failed: false, retries: state.retries + 1 };
     }
 };

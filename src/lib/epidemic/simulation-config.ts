@@ -199,6 +199,16 @@ export const takeDays = (owed: number, timing: ReturnType<typeof tickTiming>) =>
     const days = Math.min(timing.maxDays, Math.floor(owed));
     return { days, owed: Math.min(owed - days, timing.maxDays) };
 };
+/** A step should take at most about this long (milliseconds), so a large network keeps moving instead of jumping. */
+const MAX_STEP_MS = 100;
+
+/**
+ * The most days to step at once, from how long the last step took: when days are slow to simulate and draw (a million
+ * people near the peak), many short steps look smooth where one long one would freeze.
+ */
+export const maxStepDays = (timing: ReturnType<typeof tickTiming>, last: { days: number; ms: number } | null) =>
+    last ? Math.min(timing.maxDays, Math.max(1, Math.floor((MAX_STEP_MS * last.days) / Math.max(1, last.ms)))) : timing.maxDays;
+
 /** The measured pace (simulated days a second) covers about this long, and shows once it covers at least `MIN_RATE_SPAN_MS`. */
 export const RATE_WINDOW_MS = 1000;
 const MIN_RATE_SPAN_MS = 250;

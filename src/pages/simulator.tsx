@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Loading02 } from "@untitledui/icons";
 import { useFormatter, useTranslations } from "use-intl";
+import { Button } from "@/components/base/buttons/button";
 import { Overline } from "@/components/base/heading/heading";
 import { RunControls, SimulationChart } from "@/components/patterns/epidemic-simulator/chart-panel";
 import { ContactNetwork } from "@/components/patterns/epidemic-simulator/contact-network";
@@ -55,7 +56,7 @@ export const SimulatorPage = () => {
     // Space plays and pauses (as the Play button, when it's enabled), unless focus is on a control that uses Space.
     useSpaceKey(() => (simulation.playing || simulation.canPlay) && simulation.togglePlay());
     // Only for builds that take a while: a quick one would just flash it.
-    const showBuilding = useDelayedFlag(!simulation.frame, BUILDING_DELAY_MS);
+    const showBuilding = useDelayedFlag(!simulation.frame && !simulation.failed, BUILDING_DELAY_MS);
 
     // Settings go into the URL once the visitor uses the simulator (or arrived with settings), never on a plain visit.
     const { persist, fromUrl } = url;
@@ -84,6 +85,14 @@ export const SimulatorPage = () => {
                         dayMs={simulation.dayMs}
                         zoomable
                     />
+                    {simulation.failed && (
+                        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface/90">
+                            <p className="text-sm text-secondary">{t("failed")}</p>
+                            <Button size="sm" color="secondary" onClick={simulation.retry}>
+                                {t("retry")}
+                            </Button>
+                        </div>
+                    )}
                     {showBuilding && (
                         // A pill on the page's surface, so it reads over a dense network still on screen.
                         <div className="pointer-events-none absolute inset-0 grid place-items-center">

@@ -70,8 +70,10 @@ export const R0_CAP_TOLERANCE = 0.97;
 
 /* ─── Chart (pixels) ─── */
 
-/** Plot padding: room for the count axis on the left and end labels on the right. */
+/** Plot padding: room for the count axis on the left and end labels on the right (more for longer counts: `chartPad`). */
 export const CHART_PAD = { top: 10, right: 44, bottom: 24, left: 34 };
+/** A 10px monospace character's width, near enough to reserve room for the end labels. */
+export const CHART_CHARACTER_WIDTH = 6.2;
 /** Width before the first measurement, and the narrowest the chart is drawn. */
 export const CHART_INITIAL_WIDTH = 560;
 export const CHART_MIN_WIDTH = 240;

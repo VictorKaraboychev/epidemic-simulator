@@ -1,10 +1,17 @@
 /** Pure geometry for `EpidemicChart`: scales, line paths and end-label placement. */
+import { CHART_CHARACTER_WIDTH, CHART_END_LABEL_OFFSET, CHART_END_VALUE_X, CHART_PAD } from "@/components/patterns/epidemic-simulator/constants";
 
 export interface ChartBox {
     width: number;
     height: number;
     pad: { top: number; right: number; bottom: number; left: number };
 }
+
+/** The plot's padding, with room on the right for an end label as long as `longestCount` (e.g. "1,000,000"). */
+export const chartPad = (longestCount: string) => ({
+    ...CHART_PAD,
+    right: Math.max(CHART_PAD.right, Math.ceil(CHART_END_LABEL_OFFSET + CHART_END_VALUE_X + longestCount.length * CHART_CHARACTER_WIDTH)),
+});
 
 /** Day → x and count → y for a plot of `maxDay` days and `population` people. */
 export const chartScales = ({ width, height, pad }: ChartBox, maxDay: number, population: number) => {
