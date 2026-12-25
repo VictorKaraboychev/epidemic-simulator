@@ -57,6 +57,21 @@ test.describe("epidemic simulator", () => {
         await expect.poll(async () => Number(await page.locator("dl dd").first().textContent())).toBeGreaterThan(0);
     });
 
+    test("explains an infection's course beside its chart, not over it", async ({ page }) => {
+        await page.goto("/?auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        const card = page.getByRole("region", { name: "Course of an infection" });
+        await card.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        await page.waitForTimeout(300);
+        await card.getByRole("button", { name: "About the course of an infection" }).click();
+        const tooltip = page.getByRole("tooltip");
+        await expect(tooltip).toContainText("the mean time to infecting someone");
+        await page.waitForTimeout(300);
+        const [chart, tip] = [(await card.locator("svg[role=img]").boundingBox())!, (await tooltip.boundingBox())!];
+        const apart = tip.x + tip.width <= chart.x || tip.x >= chart.x + chart.width || tip.y + tip.height <= chart.y || tip.y >= chart.y + chart.height;
+        expect(apart).toBe(true);
+    });
+
     test("the header names its authors, linking to their GitHub profiles", async ({ page }) => {
         await page.goto("/");
         await expect(page.getByRole("link", { name: "Victor Karaboychev" })).toHaveAttribute("href", "https://github.com/VictorKaraboychev");

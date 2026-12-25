@@ -142,86 +142,67 @@ export const InfectionTimeline = ({ simulation }: { simulation: SimulationSettin
     const meanX = x(mean) + 4 + meanWidth <= WIDTH ? x(mean) + 4 : x(mean) - 4 - meanWidth >= 0 ? x(mean) - 4 - meanWidth : WIDTH - meanWidth;
 
     return (
-        <figure className="w-full">
-            <svg
-                viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-                className="block h-auto w-full overflow-visible"
-                role="img"
-                aria-label={t("profileChartLabel", { mean: format.number(mean, DAYS_FORMAT) })}
-            >
-                {bands.map((band) =>
-                    band.days ? (
-                        // Darker on the days its people are most infectious.
-                        <g key={band.key} fill={compartmentColor(band.key)}>
-                            {band.days.map(({ day, below, above, strength }) => (
-                                <rect
-                                    key={day}
-                                    x={x(day)}
-                                    y={y(above)}
-                                    width={x(day + 1) - x(day)}
-                                    height={Math.max(0, y(below) - y(above))}
-                                    fillOpacity={SHADE_MIN + (SHADE_MAX - SHADE_MIN) * strength}
-                                    shapeRendering="crispEdges"
-                                />
-                            ))}
-                        </g>
-                    ) : (
-                        <polygon key={band.key} points={band.points} fill={compartmentColor(band.key)} fillOpacity={BAND_OPACITY} />
-                    ),
-                )}
-                {labels.map((label) => (
-                    <text
-                        key={label.text}
-                        x={label.x}
-                        y={label.y}
-                        dy="0.32em"
-                        textAnchor={label.anchor}
-                        className={"fill-text-secondary font-mono text-[10px]"}
-                    >
-                        {label.text}
-                    </text>
-                ))}
-                {/* How infectious the infectious are, by day since exposure, and the mean generation interval. */}
-                {runs.map((points) => {
-                    const [left, right] = [points[0].split(",")[0], points[points.length - 1].split(",")[0]];
-                    return (
-                        <g key={left}>
-                            <polygon
-                                points={`${left},${curveBottom} ${points.join(" ")} ${right},${curveBottom}`}
-                                fill={compartmentColor("i")}
-                                fillOpacity={0.18}
+        <svg
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            className="block h-auto w-full overflow-visible"
+            role="img"
+            aria-label={t("profileChartLabel", { mean: format.number(mean, DAYS_FORMAT) })}
+        >
+            {bands.map((band) =>
+                band.days ? (
+                    // Darker on the days its people are most infectious.
+                    <g key={band.key} fill={compartmentColor(band.key)}>
+                        {band.days.map(({ day, below, above, strength }) => (
+                            <rect
+                                key={day}
+                                x={x(day)}
+                                y={y(above)}
+                                width={x(day + 1) - x(day)}
+                                height={Math.max(0, y(below) - y(above))}
+                                fillOpacity={SHADE_MIN + (SHADE_MAX - SHADE_MIN) * strength}
+                                shapeRendering="crispEdges"
                             />
-                            <polyline points={points.join(" ")} fill="none" stroke={compartmentColor("i")} strokeWidth={1.5} strokeLinejoin="round" />
-                        </g>
-                    );
-                })}
-                <line x1={0} x2={WIDTH} y1={curveBottom} y2={curveBottom} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1} />
-                <line
-                    x1={x(mean)}
-                    x2={x(mean)}
-                    y1={curveTop}
-                    y2={curveBottom}
-                    stroke="currentColor"
-                    strokeOpacity={0.6}
-                    strokeWidth={1}
-                    strokeDasharray="3 3"
-                />
-                <text x={meanX} y={curveTop + 8} textAnchor="start" className={"fill-text-tertiary font-mono text-[10px]"}>
-                    {meanText}
+                        ))}
+                    </g>
+                ) : (
+                    <polygon key={band.key} points={band.points} fill={compartmentColor(band.key)} fillOpacity={BAND_OPACITY} />
+                ),
+            )}
+            {labels.map((label) => (
+                <text key={label.text} x={label.x} y={label.y} dy="0.32em" textAnchor={label.anchor} className={"fill-text-secondary font-mono text-[10px]"}>
+                    {label.text}
                 </text>
-                {[0, Math.round(shown / 2), shown].map((day, i) => (
-                    <text
-                        key={day}
-                        x={x(day)}
-                        y={HEIGHT - 2}
-                        textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}
-                        className={"fill-text-quaternary font-mono text-[10px]"}
-                    >
-                        {i === 0 ? t("profileExposure") : i === 2 ? t("profileDays", { days: day }) : day}
-                    </text>
-                ))}
-            </svg>
-            <figcaption className={"mt-1 text-xs text-tertiary"}>{t("profileCaption")}</figcaption>
-        </figure>
+            ))}
+            {/* How infectious the infectious are, by day since exposure, and the mean generation interval. */}
+            {runs.map((points) => {
+                const [left, right] = [points[0].split(",")[0], points[points.length - 1].split(",")[0]];
+                return (
+                    <g key={left}>
+                        <polygon
+                            points={`${left},${curveBottom} ${points.join(" ")} ${right},${curveBottom}`}
+                            fill={compartmentColor("i")}
+                            fillOpacity={0.18}
+                        />
+                        <polyline points={points.join(" ")} fill="none" stroke={compartmentColor("i")} strokeWidth={1.5} strokeLinejoin="round" />
+                    </g>
+                );
+            })}
+            <line x1={0} x2={WIDTH} y1={curveBottom} y2={curveBottom} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1} />
+            <line x1={x(mean)} x2={x(mean)} y1={curveTop} y2={curveBottom} stroke="currentColor" strokeOpacity={0.6} strokeWidth={1} strokeDasharray="3 3" />
+            <text x={meanX} y={curveTop + 8} textAnchor="start" className={"fill-text-tertiary font-mono text-[10px]"}>
+                {meanText}
+            </text>
+            {[0, Math.round(shown / 2), shown].map((day, i) => (
+                <text
+                    key={day}
+                    x={x(day)}
+                    y={HEIGHT - 2}
+                    textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}
+                    className={"fill-text-quaternary font-mono text-[10px]"}
+                >
+                    {i === 0 ? t("profileExposure") : i === 2 ? t("profileDays", { days: day }) : day}
+                </text>
+            ))}
+        </svg>
     );
 };
