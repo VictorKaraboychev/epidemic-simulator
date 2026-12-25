@@ -23,7 +23,6 @@ import {
     compileModel,
     createChangeLog,
     createEpidemic,
-    effectiveCounts,
     indexCaseOrder,
     infectedCount,
     logChange,
@@ -41,6 +40,7 @@ import {
 } from "epidemic-engine/advanced";
 import { fatalityScale } from "./ages";
 import { MAX_SUPERSPREADERS, type NetworkConfig, buildSimulationPopulation, dotRadii, networkKey } from "./catalog";
+import { LapseTracker } from "./lapses";
 import { DEFAULT_PARAMS, type SimulationParams, modelParams } from "./simulation-config";
 
 /** What the view needs of a network, as flat arrays (the contact lists stay with the engine). */
@@ -188,10 +188,13 @@ export class SimulationEngine {
     /** The parameters of the latest step (for the waning shade and counts), and their rates. */
     private params = modelParams({ ...DEFAULT_PARAMS }, DEFAULT_PARAMS.beta);
     private rates: Rates = ratesFor(this.model, this.params);
-    /** The last frame made, who has changed since (logged by the simulation as it moves people), and the waning shades sent. */
+    /** The last frame made, and who has changed since (logged by the simulation as it moves people). */
     private frameId = -1;
     private log: ChangeLog | null = null;
-    private sentShade: Uint8Array | null = null;
+    /** Whose protection has lapsed (null without waning protection), the settings it wanes by, and one day's changes for it. */
+    private lapses: LapseTracker | null = null;
+    private waningKey = "";
+    private dayLog: ChangeLog | null = null;
     /** True until the first frame of a run is made: that one is listed whole (no change list). */
     private fresh = true;
     /** The last run summary (the biggest superspreaders), and when it was counted. */
@@ -260,6 +263,12 @@ export class SimulationEngine {
         this.runKey = runKey;
         if (params) this.params = modelParams(params, beta ?? params.beta, this.superspreading);
         this.rates = this.ratesFor(this.model, this.params, agePathogen);
+        const log = this.log;
+        this.waningKey = this.waningKeyOf();
+        this.lapses = this.compiled.waning.some(Boolean)
+            ? new LapseTracker(this.compiled, this.state, this.rates.susceptibilityByDay, LAPSED_SHADE, (person) => logChange(log, person))
+            : null;
+        if (this.lapses && this.dayLog?.stamp.length !== network.count) this.dayLog = createChangeLog(network.count);
         return this.frame();
     }
 
@@ -290,10 +299,19 @@ export class SimulationEngine {
         this.params = modelParams(params, beta, this.superspreading);
         const rates = this.ratesFor(this.model, this.params, agePathogen);
         this.rates = rates;
+        if (this.lapses && this.waningKey !== this.waningKeyOf()) {
+            this.waningKey = this.waningKeyOf();
+            this.lapses.setTables(rates.susceptibilityByDay);
+        }
         const advanced: Frame["days"] = [];
         for (let day = 0; day < days && infectedCount(this.compiled, this.state.counts) > 0; day++) {
-            this.state = advanceEpidemic(this.model, network, this.state, rates, this.random, this.log!);
-            advanced.push({ counts: effectiveCounts(this.compiled, this.state, rates), infected: infectedCount(this.compiled, this.state.counts) });
+            this.state = advanceEpidemic(this.model, network, this.state, rates, this.random, this.lapses ? this.dayLog! : this.log!);
+            if (this.lapses) {
+                const changed = takeChanges(this.dayLog!);
+                for (const person of changed) logChange(this.log!, person);
+                this.lapses.advance(changed);
+            }
+            advanced.push({ counts: this.effectiveCounts(), infected: infectedCount(this.compiled, this.state.counts) });
         }
         return this.frame(advanced);
     }
@@ -303,19 +321,22 @@ export class SimulationEngine {
         return this.network;
     }
 
+    /** What decides how fast protection wanes. */
+    private waningKeyOf() {
+        return JSON.stringify([this.params.immunity, this.params.vaccine]);
+    }
+
+    /** People per compartment today, those whose protection has lapsed counting as susceptible. */
+    private effectiveCounts() {
+        return this.lapses?.effectiveCounts() ?? this.state!.counts.slice();
+    }
+
     /**
      * How far each person in a compartment with waning protection has faded (0–255): none while still protected; most
      * of the way to susceptible once protection has lapsed (a hint of their compartment's colour stays).
      */
-    private shade(state: EpidemicState) {
-        const shade = new Uint8Array(state.states.length);
-        const after = this.model.compartments.map((compartment) => compartment.susceptibilityAfter?.(this.params) ?? null);
-        if (after.every((value) => value === null)) return shade;
-        for (let person = 0; person < shade.length; person++) {
-            const susceptibility = after[state.states[person]];
-            if (susceptibility && susceptibility(state.day - state.entered[person]) >= state.threshold[person]) shade[person] = LAPSED_SHADE;
-        }
-        return shade;
+    private shade(people: number) {
+        return this.lapses?.shade.slice() ?? new Uint8Array(people);
     }
 
     /**
@@ -330,7 +351,7 @@ export class SimulationEngine {
     /** A copy of today's state (safe to transfer to another thread). */
     private frame(days: Frame["days"] = []): Frame {
         const state = this.state!;
-        const counts = effectiveCounts(this.compiled, state, this.rates);
+        const counts = this.effectiveCounts();
         // Counted here, off the main thread, from the offspring the simulation keeps; on large networks a few times a
         // second (a pass over everyone, for halos that don't need every frame).
         const now = performance.now();
@@ -339,11 +360,6 @@ export class SimulationEngine {
             this.summaryAt = now;
         }
         const summary = this.summary;
-        const shade = this.shade(state);
-        // Waning shades change without anyone moving: list those too (only models with waning have any).
-        if (this.compiled.waning.some(Boolean) && this.sentShade && this.sentShade.length === shade.length)
-            for (let person = 0; person < shade.length; person++) if (shade[person] !== this.sentShade[person]) logChange(this.log!, person);
-        this.sentShade = shade;
         const changed = takeChanges(this.log!);
         const basedOn = this.fresh ? -1 : this.frameId;
         this.fresh = false;
@@ -362,7 +378,7 @@ export class SimulationEngine {
             everInfected: state.everInfectedCount,
             susceptible: this.susceptible(counts),
             days,
-            shade: shade.slice(),
+            shade: this.shade(state.states.length),
             // A copy: the frame's arrays are handed to the page (transferred), and the summary is reused between counts.
             superspreaders: summary.superspreaders.slice(),
         };

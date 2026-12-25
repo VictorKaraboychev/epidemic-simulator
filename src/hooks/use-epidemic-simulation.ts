@@ -51,6 +51,8 @@ interface UseEpidemicSimulationOptions {
     initialSetup?: Partial<SimulationSetup>;
 }
 
+/** One frame at 60 a second (milliseconds). */
+const FRAME_MS = 1000 / 60;
 /** How often the measured pace is passed on (milliseconds). */
 const RATE_REPORT_MS = 250;
 
@@ -211,33 +213,29 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
         let reported = 0;
         let stale = false;
         let inFlight = false;
-        // The step under way (until a frame after it's back), and how long the last one took.
-        let started: { days: number; at: number } | null = null;
+        // How long the last step took, from asking for it to having it back (and the page free to take it).
         let lastStep: { days: number; ms: number } | null = null;
         let owed = 0;
         let last = performance.now();
         let request = 0;
-        const loop = (now: number) => {
-            request = requestAnimationFrame(loop);
+        const step = (now: number) => {
             owed += (now - last) / timing.dayMs;
             last = now;
-            if (inFlight) return;
-            if (started) {
-                lastStep = { days: started.days, ms: now - started.at };
-                started = null;
-            }
-            if (owed < 1) return;
-            const step = takeDays(owed, { ...timing, maxDays: maxStepDays(timing, lastStep) });
-            owed = step.owed;
+            if (inFlight || owed < 1) return;
+            const { days, owed: carried } = takeDays(owed, { ...timing, maxDays: maxStepDays(timing, lastStep) });
+            owed = carried;
             inFlight = true;
-            started = { days: step.days, at: now };
+            const asked = performance.now();
             client
-                .step({ runKey, params: runParams, beta, days: step.days, agePathogen })
+                .step({ runKey, params: runParams, beta, days, agePathogen })
                 .then((frame) => {
                     inFlight = false;
                     if (!frame || stale) return;
-                    dispatch({ type: "dayStepped", frame });
                     const time = performance.now();
+                    lastStep = { days, ms: time - asked };
+                    // Falling behind: ask for the next step before drawing this one, so the two overlap.
+                    if (lastStep.ms > FRAME_MS && frame.infected > 0) step(time);
+                    dispatch({ type: "dayStepped", frame });
                     const rate = measureRate(samples, { time, day: frame.day });
                     // A few readings a second are plenty to read.
                     if (rate !== null && time - reported >= RATE_REPORT_MS) {
@@ -246,6 +244,10 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
                     }
                 })
                 .catch(() => !stale && dispatch({ type: "engineFailed" }));
+        };
+        const loop = (now: number) => {
+            request = requestAnimationFrame(loop);
+            step(now);
         };
         request = requestAnimationFrame(loop);
         return () => {
