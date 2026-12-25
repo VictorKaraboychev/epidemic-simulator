@@ -6,14 +6,17 @@ import { nudge, wheelDistance, wheelNotches } from "@/utils/wheel-adjust";
  * event, so scrolling a panel full of sliders never changes one by passing over it.
  */
 const SCROLL_LATCH_MS = 400;
-/** When the last wheel event no slider took happened (one listener for the page, shared by every slider). */
-let lastPageScroll = 0;
+/**
+ * When the last wheel event no slider took happened (one listener for the page, shared by every slider): the event's own
+ * time, so a busy page handling it late doesn't change the gap between two.
+ */
+let lastPageScroll = -Infinity;
 const taken = new WeakSet<Event>();
 let listening = false;
 const listen = () => {
     if (listening || typeof window === "undefined") return;
     listening = true;
-    window.addEventListener("wheel", (event) => !taken.has(event) && (lastPageScroll = performance.now()), { passive: true });
+    window.addEventListener("wheel", (event) => !taken.has(event) && (lastPageScroll = event.timeStamp), { passive: true });
 };
 
 interface WheelAdjustOptions {
@@ -39,7 +42,7 @@ export const useWheelAdjust = (ref: RefObject<HTMLElement | null>, options: Whee
         let carry = 0;
         const onWheel = (event: WheelEvent) => {
             const { value, min, max, step, disabled, onChange } = latest.current;
-            if (disabled || !onChange || event.ctrlKey || performance.now() - lastPageScroll < SCROLL_LATCH_MS) return;
+            if (disabled || !onChange || event.ctrlKey || event.timeStamp - lastPageScroll < SCROLL_LATCH_MS) return;
             event.preventDefault();
             taken.add(event);
             const { notches, rest } = wheelNotches(carry + wheelDistance(event));
