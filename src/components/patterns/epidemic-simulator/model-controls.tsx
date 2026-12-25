@@ -16,7 +16,7 @@ import { type LifelongParam, PARAMETERS, type SimulationParam, halfLifeOf } from
 import { cx } from "@/utils/cx";
 import { DAYS_FORMAT, DECIMAL_FORMAT, PERCENT_FORMAT } from "@/utils/format/number";
 
-/** The full simulator's model settings: waning immunity, vaccination and superspreading. */
+/** The model's optional parts: waning immunity, vaccination and superspreading. */
 export const ModelControls = ({ simulation, onOpenSources, className }: { simulation: SimulationSettings; onOpenSources: () => void; className?: string }) => {
     const t = useTranslations("simulator.model");
     const tPresets = useTranslations("simulator.presets");

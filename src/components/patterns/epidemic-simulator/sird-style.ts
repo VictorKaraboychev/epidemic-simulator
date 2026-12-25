@@ -3,7 +3,7 @@ import type { CompartmentModel, ModelParams } from "epidemic-engine/advanced";
 import { INFECTED_SCALE, SUSCEPTIBLE_ALPHA } from "@/components/patterns/epidemic-simulator/constants";
 import type en from "@/i18n/messages/en.json";
 
-/** A compartment's colour token: `--color-sir-<key>` in `site.css` (validated together for colour blindness). */
+/** A compartment's colour token: `--color-sir-<key>` in `tokens.css` (validated together for colour blindness). */
 export const compartmentColor = (key: string) => `var(--color-sir-${key})`;
 
 /** Deaths are crosses and the exposed (infected, not yet infectious) are rings, so states read by shape too. */

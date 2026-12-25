@@ -1,8 +1,4 @@
 {
-    "meta": {
-        "title": "Epidemic simulator",
-        "description": "A stochastic epidemic on a contact network of up to a million people, with pathogens set from published estimates, every value cited."
-    },
     "layout": {
         "skipToContent": "Skip to content",
         "switchToDark": "Switch to dark mode",
@@ -13,7 +9,6 @@
     "simulator": {
         "title": "Play with an epidemic",
         "description": "Every run is random. Pick a disease, tune the parameters and choose the initial infected, then press Play. Reset replays the same setup with new luck; with Auto run on, each finished run is followed by a new one on a freshly seeded network.",
-        "legend": "Current counts",
         "day": "Day {day}",
         "dayLabel": "Day",
         "r0Label": "R₀",
@@ -56,11 +51,9 @@
         },
         "model": {
             "label": "Model",
-            "people": "People",
             "peopleLabel": "People",
             "latentDays": "Latent",
             "latentDaysSuffix": "period (days infected before becoming infectious)",
-            "speed": "Speed",
             "speedLabel": "Simulated days per second",
             "speedShort": "Days/s",
             "speedActual": "{days} days/s",
@@ -108,12 +101,6 @@
         },
         "chart": {
             "label": "Epidemic curve: people in each compartment by day, with the deterministic {model} curves for comparison. Use the left and right arrow keys to read a day."
-        },
-        "summary": {
-            "peak": "Peak of {count} infected on day {day}",
-            "everInfected": "{percent} ever infected",
-            "deaths": "{count, plural, =0 {no deaths} one {# death} other {# deaths}}",
-            "concentration": "top 20% of cases caused {share} of infections"
         },
         "presets": {
             "label": "Pathogen",
@@ -270,7 +257,6 @@
         },
         "theory": {
             "legend": "Simulation",
-            "dashed": "Deterministic {model}, well-mixed, same R₀",
             "tooltip": "Theory"
         },
         "setupHint": "Click people in the network to add or remove initial infected.",
@@ -357,8 +343,6 @@
         "resetDescription": "Back to day 0 with the same people and initial infected, and new luck."
     },
     "figure": {
-        "label": "Fig. 1",
-        "caption": "A stochastic {model} epidemic among {population} people on a random contact network. Before pressing Play, click people to choose the initial infected.",
         "susceptible": "Susceptible",
         "infected": "Infected",
         "recovered": "Recovered",
@@ -369,15 +353,13 @@
         "unavailable": "The network couldn’t be drawn in this browser.",
         "resetZoom": "Show whole network",
         "resetZoomDescription": "Or double-click the network.",
-        "died": "Died",
-        "permalink": "Fig. 1, link to the simulator"
+        "died": "Died"
     },
     "page": {
         "title": "Epidemic simulator",
-        "description": "A stochastic epidemic on a contact network of up to a million people, with pathogens set from published estimates, an optional latent (exposed) period, and every setting in a shareable link.",
         "building": "Building a network of {people} people…",
-        "openFull": "Open the full simulator",
-        "backToHome": "Back to the home page",
+        "failed": "The simulation stopped working.",
+        "retry": "Try again",
         "timelineTitle": "Course of an infection"
     }
 }

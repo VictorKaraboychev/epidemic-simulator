@@ -93,8 +93,6 @@ export interface Frame {
      * or vaccination): 0 while protected, most of the way once it has lapsed; 0 elsewhere.
      */
     shade: Uint8Array;
-    /** Share of infections caused by the most infectious 20% of cases (null with too few cases). */
-    topCasesShare: number | null;
     /** The biggest superspreaders as pairs (person, people infected): see `superspreaders`. */
     superspreaders: Int32Array;
 }
@@ -182,7 +180,7 @@ export class SimulationEngine {
     private sentShade: Uint8Array | null = null;
     /** True until the first frame of a run is made: that one is listed whole (no change list). */
     private fresh = true;
-    /** The last run summary (superspreading share and list), and when it was counted. */
+    /** The last run summary (the biggest superspreaders), and when it was counted. */
     private summary: ReturnType<typeof outbreakSummary> | null = null;
     private summaryAt = 0;
     /** Seeded orders (index cases, vaccination) by seed and kind: a million-person shuffle is worth keeping. */
@@ -283,7 +281,6 @@ export class SimulationEngine {
         return this.network;
     }
 
-    /** A copy of today's state (safe to transfer to another thread). */
     /**
      * How far each person in a compartment with waning protection has faded (0–255): none while still protected; most
      * of the way to susceptible once protection has lapsed (a hint of their compartment's colour stays).
@@ -308,11 +305,12 @@ export class SimulationEngine {
         return counts.reduce((total, count, compartment) => total + count * fixed[compartment], 0);
     }
 
+    /** A copy of today's state (safe to transfer to another thread). */
     private frame(days: Frame["days"] = []): Frame {
         const state = this.state!;
         const counts = effectiveCounts(this.compiled, state, this.rates);
         // Counted here, off the main thread, from the offspring the simulation keeps; on large networks a few times a
-        // second (a pass over everyone, for a summary line and halos that don't need every frame).
+        // second (a pass over everyone, for halos that don't need every frame).
         const now = performance.now();
         if (!this.summary || state.states.length <= SUMMARY_EVERY_FRAME_UP_TO || now - this.summaryAt >= SUMMARY_INTERVAL_MS || this.fresh) {
             this.summary = outbreakSummary(state.states, state.offspring, { limit: MAX_SUPERSPREADERS });
@@ -343,7 +341,6 @@ export class SimulationEngine {
             susceptible: this.susceptible(counts),
             days,
             shade: shade.slice(),
-            topCasesShare: summary.topCasesShare,
             // A copy: the frame's arrays are handed to the page (transferred), and the summary is reused between counts.
             superspreaders: summary.superspreaders.slice(),
         };

@@ -5,7 +5,7 @@
  */
 
 /** Pixels of scrolling per notch. */
-export const WHEEL_NOTCH_PX = 50;
+const WHEEL_NOTCH_PX = 50;
 /** A notch moves the value by this fraction of the range (at least one step). */
 const NOTCH_SHARE = 1 / 50;
 /** Pixels per line and per page, for wheels that report in those units. */

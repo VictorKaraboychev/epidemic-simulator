@@ -37,7 +37,7 @@ export const SourceMarkers = ({ sources, onOpen }: { sources: CitationId[]; onOp
 };
 
 /** A (!) beside values the sources ask to read with care, explaining why in a tooltip. Nothing when none do. */
-export const CaveatMarker = ({ values }: { values: Cited[] }) => {
+const CaveatMarker = ({ values }: { values: Cited[] }) => {
     const t = useTranslations("simulator.presets.caveats");
     const plain = useContext(PlainCitations);
     const caveats = [...new Set(values.flatMap((value) => (value.caveat ? [value.caveat] : [])))];

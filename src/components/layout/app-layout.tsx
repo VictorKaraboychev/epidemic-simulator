@@ -4,7 +4,7 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 /** Where the code lives. */
-export const REPOSITORY_URL = "https://github.com/VictorKaraboychev/epidemic-simulator";
+const REPOSITORY_URL = "https://github.com/VictorKaraboychev/epidemic-simulator";
 /** The authors' GitHub profiles, linked from their names in the header. */
 const AUTHORS = {
     victor: "https://github.com/VictorKaraboychev",
@@ -42,7 +42,7 @@ export const AppLayout = () => {
                 {t("skipToContent")}
             </a>
             <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-secondary px-4 md:px-6">
-                <p className="truncate font-mono text-xs text-tertiary">
+                <p className="font-mono text-xs text-tertiary">
                     {t.rich("credit", { victor: authorLink(AUTHORS.victor), ziyuan: authorLink(AUTHORS.ziyuan) })}
                 </p>
                 <div className="flex items-center gap-1">

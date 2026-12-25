@@ -9,7 +9,6 @@ import {
     compileModel,
     deterministicCurve,
     estimateR0,
-    peakInfections,
     shiftTheory,
     theoryEndDay,
     treeCurve,
@@ -30,6 +29,7 @@ import {
     type SimulationParam,
     type SimulationSetup,
     effectiveFeatures,
+    maxStepDays,
     measureRate,
     modelOf,
     modelParams,
@@ -50,10 +50,10 @@ interface UseEpidemicSimulationOptions {
     initialSetup?: Partial<SimulationSetup>;
 }
 
-/** The chart's x-axis span: until the theory predicts 0 infected (the simulation extends it if it runs longer). */
 /** How often the measured pace is passed on (milliseconds). */
 const RATE_REPORT_MS = 250;
 
+/** The chart's x-axis span: until the theory predicts 0 infected (the simulation extends it if it runs longer). */
 const chartSpan = (theoryEnd: number) => Math.max(MIN_CHART_DAYS, theoryEnd);
 
 /** Wait this long after settings change before measuring early growth (a slider being dragged settles first). */
@@ -71,10 +71,10 @@ const NO_NETWORK = treeCurve(0);
  */
 export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSetup }: UseEpidemicSimulationOptions) => {
     const [state, dispatch] = useReducer(simulationReducer, undefined, () => initialState(resolveSetup(initialSetup, startPaused), startPaused));
-    const [client] = useState(createEngineClient);
+    const [client] = useState(() => createEngineClient(() => dispatch({ type: "engineFailed" })));
     useEffect(() => () => client.dispose(), [client]);
 
-    const { setup, phase, network, run, speed } = state;
+    const { setup, phase, network, run, speed, failed, retries } = state;
 
     // Explicitly memoized: its identity triggers a (re)build, so it must only change with the network's inputs.
     const { seed, people: population } = setup;
@@ -125,7 +125,9 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
     const measureGrowth = useEffectEvent((key: string, networkId: string, isStale: () => boolean) => {
         client
             .measureGrowth({ features: effectiveFeatures(setup), params: runParams, beta, seed: setup.seed, initialCases, vaccinated })
-            .then((value) => !isStale() && setGrowth({ key, network: networkId, value }));
+            .then((value) => !isStale() && setGrowth({ key, network: networkId, value }))
+            // Without it the reference curve just isn't timed to the network.
+            .catch(() => {});
     });
     useEffect(() => {
         if (!growthKey || !network) return;
@@ -154,14 +156,18 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
 
     useEffect(() => {
         let stale = false;
-        client.configure(networkConfig).then((info) => !stale && dispatch({ type: "networkBuilt", network: info }));
+        client
+            .configure(networkConfig)
+            .then((info) => !stale && dispatch({ type: "networkBuilt", network: info }))
+            .catch(() => !stale && dispatch({ type: "engineFailed" }));
         return () => {
             stale = true;
         };
-    }, [client, networkConfig]);
+        // `retries`: build it again after a failure.
+    }, [client, networkConfig, retries]);
 
     // A new run whenever the run key changes (the setup's current values are read when it starts).
-    const startRun = useEffectEvent((onFrame: (frame: Frame) => void) => {
+    const startRun = useEffectEvent((onFrame: (frame: Frame) => void, onFail: () => void) => {
         client
             .start({
                 runKey,
@@ -174,12 +180,16 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
                 params: runParams,
                 beta,
             })
-            .then(onFrame);
+            .then(onFrame)
+            .catch(onFail);
     });
     useEffect(() => {
         if (!networkReady) return;
         let stale = false;
-        startRun((frame) => !stale && dispatch({ type: "runStarted", frame }));
+        startRun(
+            (frame) => !stale && dispatch({ type: "runStarted", frame }),
+            () => !stale && dispatch({ type: "engineFailed" }),
+        );
         return () => {
             stale = true;
         };
@@ -187,7 +197,7 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
 
     // The run loop while playing and on screen, on animation frames: a clock owes days at the speed's pace, and a step
     // takes the whole days owed whenever the last step is back, so the pace holds (several days a step when frames
-    // can't keep up). One step in flight at a time; it doesn't wait for React.
+    // can't keep up, but no more than keep the network moving). One step in flight at a time; it doesn't wait for React.
     const runReady = currentRun !== null;
     // The pace actually reached (days a second), measured from the frames as they arrive: null while not playing.
     const [actualSpeed, setActualSpeed] = useState<number | null>(null);
@@ -198,6 +208,9 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
         let reported = 0;
         let stale = false;
         let inFlight = false;
+        // The step under way (until a frame after it's back), and how long the last one took.
+        let started: { days: number; at: number } | null = null;
+        let lastStep: { days: number; ms: number } | null = null;
         let owed = 0;
         let last = performance.now();
         let request = 0;
@@ -205,22 +218,31 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
             request = requestAnimationFrame(loop);
             owed += (now - last) / timing.dayMs;
             last = now;
-            if (inFlight || owed < 1) return;
-            const step = takeDays(owed, timing);
+            if (inFlight) return;
+            if (started) {
+                lastStep = { days: started.days, ms: now - started.at };
+                started = null;
+            }
+            if (owed < 1) return;
+            const step = takeDays(owed, { ...timing, maxDays: maxStepDays(timing, lastStep) });
             owed = step.owed;
             inFlight = true;
-            client.step({ runKey, params: runParams, beta, days: step.days }).then((frame) => {
-                inFlight = false;
-                if (!frame || stale) return;
-                dispatch({ type: "dayStepped", frame });
-                const time = performance.now();
-                const rate = measureRate(samples, { time, day: frame.day });
-                // A few readings a second are plenty to read.
-                if (rate !== null && time - reported >= RATE_REPORT_MS) {
-                    reported = time;
-                    setActualSpeed(rate);
-                }
-            });
+            started = { days: step.days, at: now };
+            client
+                .step({ runKey, params: runParams, beta, days: step.days })
+                .then((frame) => {
+                    inFlight = false;
+                    if (!frame || stale) return;
+                    dispatch({ type: "dayStepped", frame });
+                    const time = performance.now();
+                    const rate = measureRate(samples, { time, day: frame.day });
+                    // A few readings a second are plenty to read.
+                    if (rate !== null && time - reported >= RATE_REPORT_MS) {
+                        reported = time;
+                        setActualSpeed(rate);
+                    }
+                })
+                .catch(() => !stale && dispatch({ type: "engineFailed" }));
         };
         request = requestAnimationFrame(loop);
         return () => {
@@ -251,6 +273,8 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
             setPeople: (people: number) => dispatch({ type: "setPeople", people }),
             togglePlay: () => dispatch({ type: "togglePlay" }),
             reset: () => dispatch({ type: "reset" }),
+            /** Starts the engine again after it failed. */
+            retry: () => dispatch({ type: "retry" }),
             newNetwork: () => dispatch({ type: "newNetwork", seed: randomSeed() }),
             toggleIndexCase: (node: number) => dispatch({ type: "toggleIndexCase", node }),
         }),
@@ -300,6 +324,8 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
         finished,
         /** True during setup: day 0 and paused. People can only be picked then. */
         editable: phase === "setup",
+        /** The engine stopped working: nothing runs until `retry`. */
+        failed,
         /** Play needs someone infected, or a finished run to replay. */
         canPlay: (frame?.infected ?? 0) > 0 || (finished && (frame?.day ?? 0) > 0 && (frame?.indexCases.length ?? 0) > 0),
         population: people,
@@ -308,14 +334,9 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
         re: frame ? (r0 * frame.susceptible) / Math.max(1, frame.states.length) : r0,
         theory,
         chartDays,
-        peak: history ? peakInfections(history) : { count: 0, day: 0 },
-        /** Share of people ever infected. */
-        everInfected: frame ? frame.everInfected / people : 0,
         deaths,
         /** Deaths ÷ everyone ever infected (a lower bound mid-run: some of today's infected will still die). */
         deathShare: frame && frame.everInfected > 0 ? deaths / frame.everInfected : 0,
-        /** Share of infections caused by the most infectious 20% of cases (null with too few cases). */
-        topCasesShare: frame?.topCasesShare ?? null,
         /** Simulated days a second: as chosen, and as actually reached while playing (null otherwise). */
         speed,
         actualSpeed,

@@ -167,12 +167,12 @@ export const modelParams = (params: SimulationParams, beta: number, superspreadi
     },
 });
 
-/** The figure opens on this disease. */
+/** The simulator opens on this disease. */
 export const DEFAULT_PRESET_ID: PathogenId = PathogenId.CovidAncestral;
 
 /* ─── Timing ─── */
 
-/** Runs play at this many simulated days a second unless the full simulator's speed control says otherwise. */
+/** Runs play at this many simulated days a second unless the speed control says otherwise. */
 export const DEFAULT_DAYS_PER_SECOND = 4;
 /**
  * A run that falls behind (a very large network can't draw 60 frames a second) steps more days at once to keep the
@@ -199,8 +199,18 @@ export const takeDays = (owed: number, timing: ReturnType<typeof tickTiming>) =>
     const days = Math.min(timing.maxDays, Math.floor(owed));
     return { days, owed: Math.min(owed - days, timing.maxDays) };
 };
+/** A step should take at most about this long (milliseconds), so a large network keeps moving instead of jumping. */
+const MAX_STEP_MS = 100;
+
+/**
+ * The most days to step at once, from how long the last step took: when days are slow to simulate and draw (a million
+ * people near the peak), many short steps look smooth where one long one would freeze.
+ */
+export const maxStepDays = (timing: ReturnType<typeof tickTiming>, last: { days: number; ms: number } | null) =>
+    last ? Math.min(timing.maxDays, Math.max(1, Math.floor((MAX_STEP_MS * last.days) / Math.max(1, last.ms)))) : timing.maxDays;
+
 /** The measured pace (simulated days a second) covers about this long, and shows once it covers at least `MIN_RATE_SPAN_MS`. */
-export const RATE_WINDOW_MS = 1000;
+const RATE_WINDOW_MS = 1000;
 const MIN_RATE_SPAN_MS = 250;
 
 export interface RateSample {
@@ -230,11 +240,10 @@ export const LOOP_PAUSE_MS = 2600;
 
 /* ─── Network ─── */
 
-/** The home figure's population: the same on every screen, preset and toggle. */
+/** The population it opens with. */
 export const POPULATION = 250;
-/** Population sizes the full simulator offers (each a fresh network; a million take about two seconds to build). */
+/** Population sizes offered (each a fresh network; a million take about two seconds to build). */
 export const POPULATION_SIZES = [250, 1000, 5000, 20000, 100000, 1000000];
-export const MAX_POPULATION = POPULATION_SIZES[POPULATION_SIZES.length - 1];
 
 export interface NetworkLayout {
     id: string;
@@ -244,34 +253,24 @@ export interface NetworkLayout {
 }
 
 /**
- * World sizes for the shapes the home figure's canvas takes, from a wide desktop strip to a phone. The view picks the
- * one closest to its canvas's aspect ratio and stretches it to fit, so resizing within a shape never rebuilds the
- * network, and a shared link draws the same network on any screen of that shape.
+ * World sizes, one per canvas shape, large enough that tens of thousands of people stay legible (dots and spacing
+ * shrink with the crowd; see `buildSimulationNetwork`). The view picks the one closest to its canvas's aspect ratio and
+ * stretches it to fit, so resizing within a shape never rebuilds the network, and a shared link draws the same network
+ * on any screen of that shape.
  */
 export const NETWORK_LAYOUTS: NetworkLayout[] = [
-    { id: "wide", width: 1152, height: 176 },
-    { id: "banner", width: 720, height: 176 },
-    { id: "landscape", width: 640, height: 320 },
-    { id: "portrait", width: 360, height: 320 },
+    { id: "wide", width: 1600, height: 900 },
+    { id: "square", width: 1200, height: 1000 },
+    { id: "tall", width: 800, height: 1000 },
 ];
 
 /** The layout whose aspect ratio is closest (on a log scale) to `width / height`. */
-export const layoutForAspect = (width: number, height: number, layouts = NETWORK_LAYOUTS) => {
+export const layoutForAspect = (width: number, height: number) => {
     const aspect = Math.log(width / Math.max(1, height));
-    return layouts.reduce((best, layout) =>
+    return NETWORK_LAYOUTS.reduce((best, layout) =>
         Math.abs(Math.log(layout.width / layout.height) - aspect) < Math.abs(Math.log(best.width / best.height) - aspect) ? layout : best,
     );
 };
-
-/**
- * World sizes for the full-page simulator: one per canvas shape, large enough that tens of thousands of people stay
- * legible (dots and spacing shrink with the crowd; see `buildSimulationNetwork`).
- */
-export const PAGE_LAYOUTS: NetworkLayout[] = [
-    { id: "page-wide", width: 1600, height: 900 },
-    { id: "page-square", width: 1200, height: 1000 },
-    { id: "page-tall", width: 800, height: 1000 },
-];
 
 /* ─── Chart span ─── */
 

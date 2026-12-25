@@ -1,4 +1,4 @@
-import type { PathogenId, PathogenProfile } from "epidemic-engine/advanced";
+import type { PathogenId } from "epidemic-engine/advanced";
 import { useFormatter, useTranslations } from "use-intl";
 import { Chip, ChipGroup } from "@/components/base/chip-group/chip-group";
 import { Overline } from "@/components/base/heading/heading";
@@ -17,16 +17,7 @@ const CUSTOM = "custom";
  * slider's tooltip (see `useParameterHelp`), so this only names the choice and warns when the network can't reach the
  * disease's R₀.
  */
-export const PresetPicker = ({
-    simulation,
-    className,
-    presets = VISIBLE_PATHOGENS,
-}: {
-    simulation: SimulationSettings;
-    className?: string;
-    /** The diseases offered as chips (the home card offers fewer, so they fit one row). */
-    presets?: readonly PathogenProfile[];
-}) => {
+export const PresetPicker = ({ simulation, className }: { simulation: SimulationSettings; className?: string }) => {
     const t = useTranslations("simulator.presets");
     const format = useFormatter();
     const { preset, maxR0 } = simulation;
@@ -44,7 +35,7 @@ export const PresetPicker = ({
                 value={preset?.id ?? CUSTOM}
                 onChange={(key) => simulation.choosePreset(key === CUSTOM ? null : (key as PathogenId))}
             >
-                {presets.map((item) => (
+                {VISIBLE_PATHOGENS.map((item) => (
                     <Chip key={item.id} id={item.id}>
                         {t(`items.${item.id as PathogenId}`)}
                     </Chip>

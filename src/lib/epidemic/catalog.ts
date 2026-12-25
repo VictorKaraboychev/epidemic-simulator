@@ -1,5 +1,5 @@
 /**
- * The website's choices on top of the engine (`epidemic-engine`), which leaves them to the app: which pathogens the
+ * The app's choices on top of the engine (`epidemic-engine`), which leaves them to the app: which pathogens the
  * simulator offers and how its reference list numbers their sources, seeds short enough to type, the population group
  * it opens on, how many superspreaders it haloes, and how big each person's dot is. Also its network configuration,
  * in the units the simulator works in (a canvas layout and a population).
@@ -20,7 +20,7 @@ import {
 } from "epidemic-engine/advanced";
 
 /** Pathogens kept out of the simulator: influenza B behaves almost exactly like influenza A in this model. */
-export const HIDDEN_PATHOGENS: readonly PathogenId[] = [PathogenId.InfluenzaB];
+const HIDDEN_PATHOGENS: readonly PathogenId[] = [PathogenId.InfluenzaB];
 
 /** The pathogens the simulator offers, in the engine's order. */
 export const VISIBLE_PATHOGENS: readonly Pathogen[] = Pathogen.all.filter((pathogen) => !HIDDEN_PATHOGENS.includes(pathogen.id as PathogenId));
@@ -33,10 +33,7 @@ export const CITATION_ORDER: CitationId[] = [...new Set([...VISIBLE_PATHOGENS.fl
 
 export const citationNumber = (id: CitationId) => CITATION_ORDER.indexOf(id) + 1;
 
-/** At most this many population groups per pathogen besides its base group, so the chips fit the space reserved. */
-export const MAX_POPULATION_GROUPS = 4;
-
-/** The figure opens on the elderly, where age-dependent fatality is easiest to see. */
+/** The simulator opens on the elderly, where age-dependent fatality is easiest to see. */
 export const DEFAULT_POPULATION_ID: Group = Group.Elderly;
 
 /**

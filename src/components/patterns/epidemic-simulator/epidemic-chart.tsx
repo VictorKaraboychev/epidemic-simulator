@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { type History, type Theory, countsOn, seriesOf } from "epidemic-engine/advanced";
 import { useFormatter, useTranslations } from "use-intl";
-import { chartScales, dayAt, linePath, placeEndLabels } from "@/components/patterns/epidemic-simulator/chart-geometry";
+import { chartPad, chartScales, dayAt, linePath, placeEndLabels } from "@/components/patterns/epidemic-simulator/chart-geometry";
 import {
     CHART_AXIS_LABEL_GAP,
     CHART_DAY_LABEL_INSET,
@@ -14,7 +14,6 @@ import {
     CHART_LINE_WIDTH,
     CHART_MARKER_RADIUS,
     CHART_MIN_WIDTH,
-    CHART_PAD,
     CHART_THEORY,
     CHART_TOOLTIP_FLIP,
 } from "@/components/patterns/epidemic-simulator/constants";
@@ -61,8 +60,10 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
     }, []);
     const lastDay = history.length - 1;
     const maxDay = Math.max(minDays, lastDay);
-    const { x, y, plotWidth, plotHeight } = chartScales({ width, height, pad: CHART_PAD }, maxDay, population);
-    const bottom = CHART_PAD.top + plotHeight;
+    // Room for the largest count any label can show, so the plot never resizes during a run.
+    const pad = chartPad(format.number(population));
+    const { x, y, plotWidth, plotHeight } = chartScales({ width, height, pad }, maxDay, population);
+    const bottom = pad.top + plotHeight;
     const path = (values: ArrayLike<number>) => linePath(values, maxDay, x, y, 2 * plotWidth);
 
     // Direct labels at the line ends, nudged apart so they never overlap and kept inside the plot.
@@ -76,7 +77,7 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
     const dayFromPointer = (event: PointerEvent<SVGSVGElement>) => {
         const rect = svgRef.current?.getBoundingClientRect();
         if (!rect) return null;
-        return dayAt(((event.clientX - rect.left) / rect.width) * width, CHART_PAD.left, plotWidth, maxDay, lastDay);
+        return dayAt(((event.clientX - rect.left) / rect.width) * width, pad.left, plotWidth, maxDay, lastDay);
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -92,7 +93,10 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
     const tooltipLeft = activeDay !== null ? (x(activeDay) / width) * 100 : 0;
     const readout = active
         ? `${t("simulator.day", { day: activeDay! })}: ${series
-              .map((item) => `${t(`figure.${item.label}`)} ${active[item.index]} (${format.number(active[item.index] / population, PERCENT_FORMAT)})`)
+              .map(
+                  (item) =>
+                      `${t(`figure.${item.label}`)} ${format.number(active[item.index])} (${format.number(active[item.index] / population, PERCENT_FORMAT)})`,
+              )
               .join(", ")}`
         : "";
 
@@ -118,15 +122,15 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
                 {CHART_GRID_SHARES.map((share) => (
                     <g key={share}>
                         <line
-                            x1={CHART_PAD.left}
-                            x2={CHART_PAD.left + plotWidth}
+                            x1={pad.left}
+                            x2={pad.left + plotWidth}
                             y1={y(population * share)}
                             y2={y(population * share)}
                             className="stroke-border-secondary"
                             strokeWidth={1}
                         />
                         <text
-                            x={CHART_PAD.left - CHART_AXIS_LABEL_GAP}
+                            x={pad.left - CHART_AXIS_LABEL_GAP}
                             y={y(population * share)}
                             dy="0.32em"
                             textAnchor="end"
@@ -136,10 +140,10 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
                         </text>
                     </g>
                 ))}
-                <text x={CHART_PAD.left} y={height - CHART_DAY_LABEL_INSET} className="fill-text-quaternary font-mono text-[10px]">
+                <text x={pad.left} y={height - CHART_DAY_LABEL_INSET} className="fill-text-quaternary font-mono text-[10px]">
                     {t("simulator.day", { day: 0 })}
                 </text>
-                <text x={CHART_PAD.left + plotWidth} y={height - CHART_DAY_LABEL_INSET} textAnchor="end" className="fill-text-quaternary font-mono text-[10px]">
+                <text x={pad.left + plotWidth} y={height - CHART_DAY_LABEL_INSET} textAnchor="end" className="fill-text-quaternary font-mono text-[10px]">
                     {t("simulator.day", { day: maxDay })}
                 </text>
 
@@ -175,14 +179,14 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
                     <g key={label.key} transform={`translate(${x(lastDay) + CHART_END_LABEL_OFFSET}, ${label.y})`}>
                         <line x1={0} x2={CHART_END_KEY_LENGTH} y1={0} y2={0} stroke={label.color} strokeWidth={CHART_LINE_WIDTH} strokeLinecap="round" />
                         <text x={CHART_END_VALUE_X} dy="0.32em" className="fill-text-secondary font-mono text-[10px] tabular-nums">
-                            {label.value}
+                            {format.number(label.value)}
                         </text>
                     </g>
                 ))}
 
                 {active && activeDay !== null && (
                     <g>
-                        <line x1={x(activeDay)} x2={x(activeDay)} y1={CHART_PAD.top} y2={bottom} className="stroke-border-primary" strokeWidth={1} />
+                        <line x1={x(activeDay)} x2={x(activeDay)} y1={pad.top} y2={bottom} className="stroke-border-primary" strokeWidth={1} />
                         {painted.map((item) => (
                             <circle
                                 key={item.key}
@@ -225,11 +229,13 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
                                     </td>
                                     <td className="pr-4 text-white/70">{t(`figure.${item.label}`)}</td>
                                     <td className="pr-1 text-right font-mono whitespace-nowrap tabular-nums">
-                                        <span className="font-semibold text-white">{active[item.index]}</span>{" "}
+                                        <span className="font-semibold text-white">{format.number(active[item.index])}</span>{" "}
                                         <span className="text-[11px] text-white/60">({format.number(active[item.index] / population, PERCENT_FORMAT)})</span>
                                     </td>
                                     {activeTheory && (
-                                        <td className="pl-3 text-right font-mono text-white/60 tabular-nums">{Math.round(activeTheory[item.index])}</td>
+                                        <td className="pl-3 text-right font-mono text-white/60 tabular-nums">
+                                            {format.number(Math.round(activeTheory[item.index]))}
+                                        </td>
                                     )}
                                 </tr>
                             ))}

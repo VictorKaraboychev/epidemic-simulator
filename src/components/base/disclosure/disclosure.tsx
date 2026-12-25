@@ -3,7 +3,7 @@ import { ChevronRight } from "@untitledui/icons";
 import { cx } from "@/utils/cx";
 
 /**
- * A native `<details>` disclosure with the site's meta label (mono, uppercase) and a chevron that turns when open.
+ * A native `<details>` disclosure with the app's meta label (mono, uppercase) and a chevron that turns when open.
  * Collapsed by default; pass a ref to open it from elsewhere (e.g. a citation marker jumping into a reference list).
  */
 export const Disclosure = ({

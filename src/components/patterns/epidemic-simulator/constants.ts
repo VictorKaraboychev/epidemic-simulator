@@ -1,5 +1,3 @@
-import { PathogenId } from "epidemic-engine/advanced";
-
 /** Tuning constants for the simulator's view. Model, parameter and layout settings live in `src/lib/epidemic/simulation-config.ts`. */
 
 /* ─── Network marks (pixels, or multiples of a dot's radius) ─── */
@@ -45,21 +43,8 @@ export const INDEX_LABEL_FONT_SIZE = 10;
 /** Past this many initial infected (large networks), rings stay but labels are dropped so they don't pile up. */
 export const MAX_LABELLED_INDEX_CASES = 5;
 
-/* ─── Card ─── */
+/* ─── Readouts and presets ─── */
 
-/** The presets the home card offers (one row of chips); the full page offers every visible disease. */
-export const HOME_PRESETS: readonly PathogenId[] = [
-    PathogenId.CovidAncestral,
-    PathogenId.CovidOmicron,
-    PathogenId.InfluenzaA,
-    PathogenId.Rsv,
-    PathogenId.Measles,
-    PathogenId.Mpox,
-    PathogenId.Ebola,
-];
-
-/** Chart height in pixels; sized so the chart column balances the parameters column on desktop. */
-export const CHART_HEIGHT = 196;
 /** Widest deaths share the header can show; reserves its width so the readouts never move. */
 export const DEATH_SHARE_SIZER = "(0.00%)";
 /**
@@ -70,8 +55,10 @@ export const R0_CAP_TOLERANCE = 0.97;
 
 /* ─── Chart (pixels) ─── */
 
-/** Plot padding: room for the count axis on the left and end labels on the right. */
+/** Plot padding: room for the count axis on the left and end labels on the right (more for longer counts: `chartPad`). */
 export const CHART_PAD = { top: 10, right: 44, bottom: 24, left: 34 };
+/** A 10px monospace character's width, near enough to reserve room for the end labels. */
+export const CHART_CHARACTER_WIDTH = 6.2;
 /** Width before the first measurement, and the narrowest the chart is drawn. */
 export const CHART_INITIAL_WIDTH = 560;
 export const CHART_MIN_WIDTH = 240;
@@ -95,7 +82,7 @@ export const CHART_MARKER_RADIUS = 4;
 export const CHART_TOOLTIP_FLIP = 60;
 
 /**
- * Zooming the full simulator's network (scroll wheel or pinch): up to this many times the fitted size, or further on
+ * Zooming the network (scroll wheel or pinch): up to this many times the fitted size, or further on
  * crowded networks, until people are at least `MIN_ZOOMED_SPACING` pixels apart.
  */
 export const MAX_VIEW_ZOOM = 24;
@@ -111,5 +98,5 @@ export const MAX_ZOOMED_DOT_ZOOM = 4;
 /** Pointer travel (pixels) before a press becomes a drag (pan) rather than a click. */
 export const DRAG_THRESHOLD = 4;
 
-/** Simulated days a second the full simulator's speed control offers (120 runs a simulated year in about three seconds). */
+/** Simulated days a second the speed control offers (120 runs a simulated year in about three seconds). */
 export const SPEEDS = [4, 8, 20, 40, 120];

@@ -1,4 +1,4 @@
-import { SUPERSPREADER_MIN_INFECTED, offspringCounts, outbreakSummary, superspreaders, topCasesShare } from "epidemic-engine/advanced";
+import { SUPERSPREADER_MIN_INFECTED, offspringCounts, superspreaders } from "epidemic-engine/advanced";
 import { describe, expect, it } from "vitest";
 import { MAX_SUPERSPREADERS } from "./catalog";
 import { type Frame, SimulationEngine } from "./engine";
@@ -23,9 +23,7 @@ describe("SimulationEngine frames", () => {
         }
         expect(previous.everInfected).toBeGreaterThan(20);
         // The summary counted from the simulation's running offspring matches one counted from scratch.
-        expect(previous.topCasesShare).toBe(topCasesShare(previous.states, previous.infectedBy));
         expect(previous.superspreaders).toEqual(superspreaders(offspringCounts(previous.infectedBy), { limit: MAX_SUPERSPREADERS }));
-        expect(outbreakSummary(previous.states, offspringCounts(previous.infectedBy)).topCasesShare).toBe(previous.topCasesShare);
     });
 
     it("start over on a new network", () => {

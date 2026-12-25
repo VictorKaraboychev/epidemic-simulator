@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "./theme.css";
-@import "./site.css";
+@import "./tokens.css";
 
 @plugin "tailwindcss-react-aria-components";
 @plugin "tailwindcss-animate";
