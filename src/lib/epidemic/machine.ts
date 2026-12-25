@@ -12,17 +12,7 @@
  * geometry and the latest day (`frame`) with its history. Anything that changes the people, contacts or initial
  * infected gives the setup a new `runKey`, and the hook asks the engine for a fresh run.
  */
-import {
-    type Group,
-    type History,
-    Pathogen,
-    type PathogenId,
-    appendDay,
-    fatalityRate,
-    populationGroup,
-    solveTransmission,
-    startHistory,
-} from "epidemic-engine/advanced";
+import { type Group, type History, Pathogen, type PathogenId, appendDay, populationGroup, solveTransmission, startHistory } from "epidemic-engine/advanced";
 import { type NetworkConfig, effectivePopulation, networkKey } from "./catalog";
 import type { Frame, NetworkInfo } from "./engine";
 import {
@@ -33,6 +23,7 @@ import {
     type SimulationSetup,
     diseaseParams,
     effectiveFeatures,
+    fatalityOf,
     modelOf,
     modelParams,
     vaccinatedOf,
@@ -177,11 +168,11 @@ export const simulationReducer = (state: SimulationState, action: SimulationActi
             // "All", or a group this disease has data for.
             if (!preset || (action.id !== "all" && !populationGroup(preset, action.id)) || action.id === effectivePopulation(preset, setup.populationId))
                 return state;
-            // The group sets who dies and, with vaccination, how many are vaccinated.
+            // The group sets who dies (everyone: by their ages) and, with vaccination, how many are vaccinated.
             const next = {
                 ...setup,
                 populationId: action.id,
-                params: { ...setup.params, ifr: fatalityRate(preset, action.id), ...vaccineParams(preset, action.id) },
+                params: { ...setup.params, ifr: fatalityOf(preset, action.id), ...vaccineParams(preset, action.id) },
             };
             return { ...toSetup(state, next), restarts: state.restarts + 1 };
         }

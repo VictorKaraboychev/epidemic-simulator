@@ -3,8 +3,9 @@ import { useFormatter, useTranslations } from "use-intl";
 import { Chip, ChipGroup } from "@/components/base/chip-group/chip-group";
 import { Overline } from "@/components/base/heading/heading";
 import { InfoTooltip } from "@/components/base/info-tooltip/info-tooltip";
-import { ValueSources } from "@/components/patterns/epidemic-simulator/sources";
+import { SourceMarkers, ValueSources } from "@/components/patterns/epidemic-simulator/sources";
 import type { SimulationSettings } from "@/hooks/use-epidemic-simulation";
+import { AGES_CITATION, averageFatality, usesAges } from "@/lib/epidemic/ages";
 import { citationNumber } from "@/lib/epidemic/catalog";
 import { PERCENT_FORMAT } from "@/utils/format/number";
 
@@ -20,8 +21,9 @@ const useRate = () => {
 };
 
 /**
- * Fatality for groups within the population, for diseases with published data: "All" plus whichever groups the
- * disease has data for (they needn't be ages, and needn't be complete). Without data the content is hidden but keeps
+ * Fatality for groups within the population, for diseases with published data: everyone (each person at their own age's
+ * rate, where there are rates by age), or everyone at the rate of one of the groups the disease has data for (they
+ * needn't be ages, and needn't be complete). Without data the content is hidden but keeps
  * its space, and the chips' space is reserved for the most groups any disease has, so nothing shifts.
  */
 export const PopulationPicker = ({
@@ -93,9 +95,10 @@ const PopulationInfo = ({ preset }: { preset: PathogenProfile | null }) => {
     return <InfoTooltip label={t("infoLabel")} title={t(`infoTitle.${kind}`)} description={description} />;
 };
 
-/** The fatality the chosen group implies (everyone's for "Everyone"), with its citations. */
+/** The fatality the chosen group implies (for "Everyone", the average over their ages), with its citations. */
 export const PopulationSummary = ({ preset, population, onOpenSources }: { preset: PathogenProfile | null; population: Group; onOpenSources?: () => void }) => {
     const t = useTranslations("simulator.populations");
+    const format = useFormatter();
     const rate = useRate();
 
     if (!preset) return <>{t("customSummary")}</>;
@@ -103,6 +106,16 @@ export const PopulationSummary = ({ preset, population, onOpenSources }: { prese
     const group = fatalityGroups(preset).find((item) => item.id === population);
     const everyone = baseGroupOf(preset);
     if (!group && !everyone.ifr) return <>{t("noFatality")}</>;
+    if (usesAges(preset, population)) {
+        const rates = fatalityGroups(preset).map((item) => item.ifr!);
+        return (
+            <>
+                {t(`agesSummary.${measure}`, { ifr: format.number(averageFatality(preset), PERCENT_FORMAT) })}
+                <SourceMarkers sources={[AGES_CITATION]} onOpen={onOpenSources} />
+                <ValueSources values={rates} onOpen={onOpenSources} />
+            </>
+        );
+    }
 
     const text = group
         ? t(`${kind === "age" ? "ageSummary" : "groupSummary"}.${measure}`, { covers: group.covers, ifr: rate(group) })

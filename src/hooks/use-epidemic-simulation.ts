@@ -28,6 +28,7 @@ import {
     type RateSample,
     type SimulationParam,
     type SimulationSetup,
+    agePathogenOf,
     effectiveFeatures,
     maxStepDays,
     measureRate,
@@ -117,14 +118,15 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
     const people = network?.count ?? population;
     const initialCases = currentRun ? currentRun.history.infected[0] : setup.params.initialCases;
     const vaccinated = vaccinatedOf(setup);
+    const agePathogen = agePathogenOf(setup);
     // The reference curve's timing, matched to this network: how fast outbreaks grow on it early on, measured by the
     // engine (see `growth.ts`). While settings change, the last measurement on this network stands in.
     const [growth, setGrowth] = useState<{ key: string; network: string; value: EarlyGrowth | null } | null>(null);
     const featureKey = `${features.exposed}${features.waning}${features.superspreading}${features.vaccination}`;
-    const growthKey = networkReady ? JSON.stringify([network!.key, runParams, beta, featureKey, initialCases, vaccinated, setup.seed]) : null;
+    const growthKey = networkReady ? JSON.stringify([network!.key, runParams, beta, featureKey, initialCases, vaccinated, agePathogen, setup.seed]) : null;
     const measureGrowth = useEffectEvent((key: string, networkId: string, isStale: () => boolean) => {
         client
-            .measureGrowth({ features: effectiveFeatures(setup), params: runParams, beta, seed: setup.seed, initialCases, vaccinated })
+            .measureGrowth({ features: effectiveFeatures(setup), params: runParams, beta, seed: setup.seed, initialCases, vaccinated, agePathogen })
             .then((value) => !isStale() && setGrowth({ key, network: networkId, value }))
             // Without it the reference curve just isn't timed to the network.
             .catch(() => {});
@@ -179,6 +181,7 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
                 vaccinated: vaccinatedOf(setup),
                 params: runParams,
                 beta,
+                agePathogen,
             })
             .then(onFrame)
             .catch(onFail);
@@ -229,7 +232,7 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
             inFlight = true;
             started = { days: step.days, at: now };
             client
-                .step({ runKey, params: runParams, beta, days: step.days })
+                .step({ runKey, params: runParams, beta, days: step.days, agePathogen })
                 .then((frame) => {
                     inFlight = false;
                     if (!frame || stale) return;
@@ -250,7 +253,7 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
             cancelAnimationFrame(request);
             setActualSpeed(null);
         };
-    }, [client, phase, visible, runReady, runKey, runParams, beta, speed]);
+    }, [client, phase, visible, runReady, runKey, runParams, beta, agePathogen, speed]);
 
     // Between runs with auto run: a pause, then a new seed (new people, contacts and initial infected).
     useEffect(() => {

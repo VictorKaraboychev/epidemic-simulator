@@ -55,7 +55,7 @@ The simulator keeps its settings in the query string, so any setup can be shared
 | Key                                                  | What it sets                                                                                       |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `disease`                                            | A pathogen's id, or `custom`                                                                       |
-| `population`                                         | The population group, e.g. `elderly`                                                               |
+| `population`                                         | `all` (everyone, at their own age's fatality where it's published) or a group, e.g. `elderly`      |
 | `people`                                             | How many people (only the sizes offered)                                                           |
 | `cases`, `infected`                                  | How many start infected; or who, picked by hand (`infected=12,40`)                                 |
 | `seed`, `run`                                        | The people, contacts and luck; the Nth replay, each with its own luck                              |

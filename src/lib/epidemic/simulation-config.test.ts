@@ -1,10 +1,11 @@
-import { Pathogen, PathogenId, fatalityRate } from "epidemic-engine/advanced";
+import { Pathogen, PathogenId } from "epidemic-engine/advanced";
 import { describe, expect, it } from "vitest";
 import {
     DEFAULT_PARAMS,
     DEFAULT_PRESET_ID,
     PARAMETERS,
     PARAMETER_KEYS,
+    fatalityOf,
     layoutForAspect,
     maxStepDays,
     measureRate,
@@ -32,7 +33,7 @@ describe("resolveSetup", () => {
         expect(setup.presetId).toBe(DEFAULT_PRESET_ID);
         expect(setup.params).toMatchObject({
             recoveryDays: preset.values.infectiousDays.value,
-            ifr: fatalityRate(preset, setup.populationId),
+            ifr: fatalityOf(preset, setup.populationId),
             contacts: preset.contacts,
         });
         expect(setup).toMatchObject({ autoRun: true, run: 0, indexCases: null });

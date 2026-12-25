@@ -8,11 +8,13 @@ import {
     type SeirdModelParams,
     availableFeatures,
     vaccineParams as engineVaccineParams,
+    fatalityRate,
     pathogenParams,
     seirdModel,
     vaccinatedCount,
 } from "epidemic-engine/advanced";
-import { DEFAULT_POPULATION_ID, randomSeed } from "./catalog";
+import { averageFatality, usesAges } from "./ages";
+import { DEFAULT_POPULATION_ID, effectivePopulation, randomSeed } from "./catalog";
 
 /**
  * The interactive simulator's configuration, on top of the engine (`epidemic-engine`): its parameters as
@@ -254,7 +256,7 @@ export interface NetworkLayout {
 
 /**
  * World sizes, one per canvas shape, large enough that tens of thousands of people stay legible (dots and spacing
- * shrink with the crowd; see `buildSimulationNetwork`). The view picks the one closest to its canvas's aspect ratio and
+ * shrink with the crowd; see `buildSimulationPopulation`). The view picks the one closest to its canvas's aspect ratio and
  * stretches it to fit, so resizing within a shape never rebuilds the network, and a shared link draws the same network
  * on any screen of that shape.
  */
@@ -304,8 +306,21 @@ export interface SimulationSetup {
     people: number;
 }
 
-/** The slider values a disease sets for a population (see the engine's `diseaseParams`). */
-export const diseaseParams = (disease: PathogenProfile, populationId: Group) => toSliders(pathogenParams(disease, populationId));
+/** The share of infections that are fatal for a population: a group's rate, or everyone's average over their ages. */
+export const fatalityOf = (disease: PathogenProfile, populationId: Group) =>
+    usesAges(disease, populationId) ? averageFatality(disease) : fatalityRate(disease, populationId);
+
+/** The slider values a disease sets for a population (see the engine's `pathogenParams`). */
+export const diseaseParams = (disease: PathogenProfile, populationId: Group) => ({
+    ...toSliders(pathogenParams(disease, populationId)),
+    ifr: fatalityOf(disease, populationId),
+});
+
+/** The pathogen whose rates by age decide who dies in this setup, or null when everyone has the same rate. */
+export const agePathogenOf = ({ presetId, populationId }: Pick<SimulationSetup, "presetId" | "populationId">): PathogenId | null => {
+    const pathogen = presetId ? Pathogen.get(presetId) : null;
+    return usesAges(pathogen, effectivePopulation(pathogen, populationId)) ? presetId : null;
+};
 
 /** The slider values a disease's vaccine sets for a population (see the engine's `vaccineParams`). */
 export const vaccineParams = (disease: PathogenProfile, populationId: Group) => toSliders(engineVaccineParams(disease, populationId));

@@ -285,6 +285,11 @@
             "everyoneWho": "Everyone ({covers})",
             "noFatality": "No published fatality rate for this disease, so nobody dies.",
             "customSummary": "Custom: set the share who die under Parameters.",
+            "agesSummary": {
+                "infection": "US ages, each with its own rate: {ifr} of infections fatal on average",
+                "illness": "US ages, each with its own rate: {ifr} of symptomatic illnesses fatal on average",
+                "case": "US ages, each with its own rate: {ifr} of cases fatal on average"
+            },
             "ageSummary": {
                 "infection": "Fatality at age {covers}: {ifr} of infections",
                 "illness": "Deaths at ages {covers}: {ifr} of symptomatic illnesses",
@@ -295,7 +300,7 @@
                 "age": "Fatality by age",
                 "group": "Fatality by group"
             },
-            "infoDescription": "{disease}, deaths per {measure} by {kind}: {rows}. Everyone in the network is set to one group: spread is unchanged, only who dies. Groups without published data aren't offered.",
+            "infoDescription": "{disease}, deaths per {measure} by {kind}: {rows}. With Everyone, people have the ages of the US population in 2024 and each dies at their own age's rate; any other group puts the whole network at that group's rate. Only who dies changes, not the spread.",
             "infoNoGroups": "{disease}: no published fatality by {kind}; the rate is for {covers}, and everyone in the network gets it.",
             "infoCustom": "Pick a pathogen to use its published fatality, overall and by age or group where there is data.",
             "measures": {
@@ -326,7 +331,7 @@
             "recoveryDays": "Days people who recover are infectious for, on average; each person's period varies around it.",
             "deathDays": "Days people who die are infectious for before they die, on average. The same as for those who recover unless a source estimates it separately.",
             "infectiousnessHalfLife": "Days for infectiousness to halve over the infectious period, so most spread happens early (the chart above shows the whole course). Each pathogen's is fitted so outbreaks have the published generation interval; at the end, infectiousness stays flat.",
-            "ifr": "The share of infections that end in death, per infection, illness or case as the source reports it. Set by the disease and the population group.",
+            "ifr": "The share of infections that end in death, per infection, illness or case as the source reports it. Set by the disease and the population: a group's rate, or the average over everyone's ages.",
             "contacts": "How many nearby people each person links to, on average: some people have many more, everyone also has their household and a few distant contacts. More contacts let an infection reach further.",
             "initialCases": "How many people are infected at the start. Before pressing Play you can also click people on the network to choose them.",
             "immunityDelay": "Days after recovering that protection against reinfection stays complete, before it starts to wane. At the end: lifelong.",

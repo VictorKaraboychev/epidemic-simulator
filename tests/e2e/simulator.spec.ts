@@ -182,6 +182,19 @@ test.describe("epidemic simulator", () => {
         await expect.poll(() => new URL(page.url()).searchParams.get("people")).toBe("5000");
     });
 
+    test("opens on everyone at their own ages, and can put everyone in one age group", async ({ page }) => {
+        await page.goto("/?auto=0");
+        const groups = page.getByRole("radiogroup", { name: "Population group" }).or(page.getByRole("listbox", { name: "Population group" }));
+        await expect(page.getByText(/US ages, each with its own rate: 1\.1% of infections fatal on average/)).toBeVisible();
+        await expect(page.getByRole("slider", { name: /Share who die/i })).toHaveAttribute("aria-valuetext", "1.1%");
+        await groups.getByText("Elderly", { exact: true }).click();
+        await expect(page.getByText(/Fatality at age 75: 4\.6% of infections/)).toBeVisible();
+        await expect(page).toHaveURL(/population=elderly/);
+        // A pathogen without rates by age keeps its overall rate.
+        await page.goto("/?auto=0&disease=ebola");
+        await expect(page.getByText(/US ages/)).toHaveCount(0);
+    });
+
     test("always includes the latent period, with its citation", async ({ page }) => {
         await page.goto("/");
         await expect(page.locator("[data-ready=true]")).toBeVisible();

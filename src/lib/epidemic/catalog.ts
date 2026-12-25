@@ -8,16 +8,16 @@ import {
     CONTACTS_CITATION,
     type CitationId,
     Group,
-    type Network,
     Pathogen,
     PathogenId,
     type PathogenProfile,
+    Population,
     SUPERSPREADING_CITATION,
-    buildPopulationNetwork,
     citationsOf,
     fatalityGroups,
     seededRandom,
 } from "epidemic-engine/advanced";
+import { AGES_CITATION } from "./ages";
 
 /** Pathogens kept out of the simulator: influenza B behaves almost exactly like influenza A in this model. */
 const HIDDEN_PATHOGENS: readonly PathogenId[] = [PathogenId.InfluenzaB];
@@ -27,14 +27,16 @@ export const VISIBLE_PATHOGENS: readonly Pathogen[] = Pathogen.all.filter((patho
 
 /**
  * Citations in order of first use, so reference numbers read 1, 2, 3… down the pathogen list, then the sources behind
- * superspreading and contacts. Only offered pathogens contribute, so the list never cites a hidden one.
+ * superspreading, contacts and ages. Only offered pathogens contribute, so the list never cites a hidden one.
  */
-export const CITATION_ORDER: CitationId[] = [...new Set([...VISIBLE_PATHOGENS.flatMap(citationsOf), SUPERSPREADING_CITATION, CONTACTS_CITATION])];
+export const CITATION_ORDER: CitationId[] = [
+    ...new Set([...VISIBLE_PATHOGENS.flatMap(citationsOf), SUPERSPREADING_CITATION, CONTACTS_CITATION, AGES_CITATION]),
+];
 
 export const citationNumber = (id: CitationId) => CITATION_ORDER.indexOf(id) + 1;
 
-/** The simulator opens on the elderly, where age-dependent fatality is easiest to see. */
-export const DEFAULT_POPULATION_ID: Group = Group.Elderly;
+/** The simulator opens on everyone, at their own ages where the pathogen has fatality by age (see `usesAges`). */
+export const DEFAULT_POPULATION_ID: Group = Group.All;
 
 /**
  * The population in effect: the chosen group if this pathogen has fatality data for it, else the base group
@@ -67,9 +69,9 @@ export interface NetworkConfig {
 export const networkKey = ({ seed, layout, population, contacts, contactVariation }: NetworkConfig) =>
     `${seed}:${layout.width}x${layout.height}:${population}:${contacts}:${contactVariation ? 1 : 0}`;
 
-/** The seeded network for a configuration (the engine's US 2024 population network). */
-export const buildSimulationNetwork = ({ seed, layout, population, contacts, contactVariation }: NetworkConfig): Network =>
-    buildPopulationNetwork({ seed, world: layout, people: population, contacts, superspreading: contactVariation });
+/** The seeded people for a configuration: their network and ages (the engine's US 2024 population). */
+export const buildSimulationPopulation = ({ seed, layout, population, contacts, contactVariation }: NetworkConfig) =>
+    new Population({ seed, world: layout, people: population, contacts, superspreading: contactVariation });
 
 /** Dot radius range at roomy spacing (world units); dots shrink on crowded canvases. */
 export const NODE_RADIUS = { min: 2.6, max: 4 };
