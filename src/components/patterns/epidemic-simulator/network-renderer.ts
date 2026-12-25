@@ -5,7 +5,7 @@
  *   typed arrays, each point shaded as a dot, ring or cross by the GPU. A day's changes edit those arrays and upload
  *   the changed range.
  * - Contact links are one line mesh indexing the same positions. Transmissions are instanced lines (ends and colour
- *   each), in order of first infection, so new ones upload as a short range. A transmission wears the infection's
+ *   each), in order of infection, so new ones upload as a short range. A transmission wears the infection's
  *   colour while the person it infected is still infected and turns grey after, so the live outbreak stands out.
  * - Each frame touches only the people the engine lists as changed since the frame drawn last (a pass over everyone
  *   only when frames were skipped), and the counting over everyone (superspreaders, the top-20% share) happens in the
@@ -15,8 +15,8 @@
  * - Zoom and pan move one container (a camera transform on the GPU) and set one uniform for the marks' size: nothing
  *   per person.
  * - Simpler when zoomed out on large networks: marks too small to tell apart are plain dots whose shading carries
- *   their area (so a crowd reads as density), links fade as they crowd together, transitions are skipped and only the
- *   biggest superspreaders get halos.
+ *   their area (so a crowd reads as density), links fade as they crowd together, transitions are skipped, only the
+ *   transmissions to people still infected are drawn, and only the biggest superspreaders get halos.
  *
  * The network lives in world units; the view stretches it to fill the canvas (dots and lines keep their size), so
  * resizing never rebuilds it. The scroll wheel zooms about the pointer and dragging pans; double-click shows the whole
@@ -103,8 +103,12 @@ const DISTANT_TRANSMISSIONS_SHOWN = 300;
 const MIN_CROWDED_RADIUS_SHARE = 0.6;
 /** Shorter transitions than this aren't worth animating: people change colour at once. */
 const MIN_TRANSITION_MS = 40;
-/** Larger networks change colour at once: animating hundreds of thousands of tiny dots costs frames and shows nothing. */
-const MAX_ANIMATED_PEOPLE = 20000;
+/**
+ * Larger networks (crowds) are drawn more simply, where the detail would cost frames and show nothing: people change
+ * colour at once, and only the transmissions to people still infected are drawn (settled ones are grey lines along
+ * grey contact links; a long outbreak has a million of them).
+ */
+const MAX_DETAILED_PEOPLE = 20000;
 /**
  * Links are drawn in full while people are at least this far apart on screen (pixels), and fade as they crowd closer
  * (a solid grey would hide the outbreak), down to `MIN_LINK_ALPHA`; below `HIDDEN_LINK_SPACING` they're left out.
@@ -163,6 +167,8 @@ export class NetworkRenderer {
 
     private palette!: NetworkPalette;
     private network: NetworkInfo | null = null;
+    /** Too many people to draw in full detail (see `MAX_DETAILED_PEOPLE`). */
+    private crowd = false;
     private frame: NetworkFrame | null = null;
     private grid: SpatialGrid | null = null;
     /** Each person's distant contacts (`distantList[distantStart[i]]`…), to draw infections along them faint. */
@@ -170,7 +176,10 @@ export class NetworkRenderer {
     private distantList = new Int32Array(0);
     /** How many infections drawn came along a distant contact. */
     private distantInfections = 0;
-    /** Each person's transmission slot (-1: never infected yet), handed out in order so a day's new ones upload as one short range, and who each slot is for. */
+    /**
+     * Each person's transmission slot (-1: none), handed out in order so a day's new ones upload as one short range, and
+     * who each slot is for. In a crowd, people give theirs up once they're no longer infected.
+     */
     private transmissionSlot = new Int32Array(0);
     private slotPerson = new Int32Array(0);
     private transmissionSlots = 0;
@@ -371,6 +380,7 @@ export class NetworkRenderer {
         this.network = network;
         this.frame = null;
         const count = network.count;
+        this.crowd = count > MAX_DETAILED_PEOPLE;
         this.grid = new SpatialGrid(network.x, network.y, HIT_RADIUS * 2, count);
         this.hovered = -1;
         this.animating.clear();
@@ -483,6 +493,9 @@ export class NetworkRenderer {
         const now = performance.now();
         if (incremental) for (const node of frame.changed) this.show(frame, node, now, false);
         else for (let node = 0; node < frame.states.length; node++) this.show(frame, node, now, first);
+        const { transmissions } = this.meshes!;
+        transmissions.geometry.instanceCount = this.transmissionSlots;
+        transmissions.visible = this.transmissionSlots > 0;
         this.styleDistantInfections();
         this.drawHalosAndIndexCases();
         this.requestRender();
@@ -499,7 +512,9 @@ export class NetworkRenderer {
         this.shownParent[node] = parent;
         this.shownShade[node] = shade;
         this.restyle(node, now, instant);
-        if (parentChanged) this.placeTransmission(node);
+        if (parentChanged) this.trackDistant(node);
+        if (this.crowd && !this.styles[state]?.infected) this.dropTransmission(node);
+        else if (parentChanged || this.transmissionSlot[node] < 0) this.placeTransmission(node);
         else this.colorTransmission(node);
     }
 
@@ -649,7 +664,7 @@ export class NetworkRenderer {
         const style = this.styles[this.shown[node]];
         this.meshes!.looks.data[LOOK_BYTES * node + LOOK.shape] = SHAPE[style.shape];
         // Crowds never animate, so there is no transition to keep track of: a large outbreak restyles 100,000s a step.
-        if (this.network!.count > MAX_ANIMATED_PEOPLE) {
+        if (this.crowd) {
             this.writeStyle(node, this.colorOf(node), this.targetScale(node), style.alpha);
             return;
         }
@@ -741,15 +756,35 @@ export class NetworkRenderer {
             if (parent < 0) return;
             slot = this.transmissionSlot[node] = this.transmissionSlots++;
             this.slotPerson[slot] = node;
-            this.meshes!.transmissions.geometry.instanceCount = this.transmissionSlots;
         }
         this.placeEnds(slot);
-        const distant = parent >= 0 && this.isDistant(parent, node) ? 1 : 0;
-        if (distant !== this.distantInfection[node]) {
-            this.distantInfections += distant ? 1 : -1;
-            this.distantInfection[node] = distant;
-        }
         this.colorTransmission(node);
+    }
+
+    /** Gives up `node`'s transmission slot, if any; the last slot's moves into its place, so the slots stay packed. */
+    private dropTransmission(node: number) {
+        const slot = this.transmissionSlot[node];
+        if (slot < 0) return;
+        this.transmissionSlot[node] = -1;
+        const last = --this.transmissionSlots;
+        if (slot === last) return;
+        const moved = this.slotPerson[last];
+        this.slotPerson[slot] = moved;
+        this.transmissionSlot[moved] = slot;
+        const { transmissionEnds: ends, transmissionColors: colors } = this.meshes!;
+        ends.data.copyWithin(4 * slot, 4 * last, 4 * last + 4);
+        colors.data.copyWithin(4 * slot, 4 * last, 4 * last + 4);
+        ends.touch(slot);
+        colors.touch(slot);
+    }
+
+    /** Whether `node` was infected along a distant contact, and how many were. */
+    private trackDistant(node: number) {
+        const parent = this.shownParent[node];
+        const distant = parent >= 0 && this.isDistant(parent, node) ? 1 : 0;
+        if (distant === this.distantInfection[node]) return;
+        this.distantInfections += distant ? 1 : -1;
+        this.distantInfection[node] = distant;
     }
 
     /** A transmission's ends, from the fitted positions (zero length if its person has no infector now). */
