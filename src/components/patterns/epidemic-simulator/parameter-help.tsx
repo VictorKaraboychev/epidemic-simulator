@@ -117,7 +117,7 @@ const ParameterSource = ({ simulation, preset, parameter }: { simulation: Simula
             text = (
                 <>
                     {t("infectious", { infectious: detail("infectious") })}
-                    {parameter === "deathDays" && !hasOutcomeSpecificPeriods(preset) && ` ${t("sharedPeriod")}`}
+                    {parameter === "deathDays" && !hasOutcomeSpecificPeriods(preset) && `; ${t("sharedPeriod")}`}
                 </>
             );
             break;
