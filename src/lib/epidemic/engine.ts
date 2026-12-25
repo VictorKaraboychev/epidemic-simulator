@@ -171,12 +171,15 @@ const edgePairs = (network: Network) => {
     return { links, distant };
 };
 
+const NO_EDGES = { edgeA: new Int32Array(0), edgeB: new Int32Array(0), edgeKind: new Uint8Array(0) };
+/** The network without its edge list: runs only read each person's contacts, and the list is half its memory. */
+const withoutEdges = (network: Network): Network => ({ ...network, ...NO_EDGES });
+
 export class SimulationEngine {
     private model: SeirdModel = seirdModel({ exposed: false, waning: false, vaccination: false });
     private superspreading = false;
     private compiled: CompiledModel = compileModel(this.model) as CompiledModel;
     private network: Network | null = null;
-    private info: NetworkInfo | null = null;
     private population = 0;
     /** Each person's age. */
     private ages: Uint8Array = new Uint8Array(0);
@@ -220,31 +223,37 @@ export class SimulationEngine {
         return { ...ratesFor(model, params), fatalityScale: pathogen ? this.scale!.values : null };
     }
 
-    /** Builds the network for `config` (or keeps the current one if it is the same). */
+    /** Builds the network for `config`, and returns what the view needs of it (fresh arrays: hand them over, don't copy). */
     configure(config: NetworkConfig): NetworkInfo {
-        const key = networkKey(config);
-        if (this.info?.key !== key) {
-            const { network, ages } = buildSimulationPopulation(config);
-            this.network = network;
-            this.ages = ages!;
-            this.scale = null;
-            this.population = config.population;
-            this.info = {
-                key,
-                width: network.width,
-                height: network.height,
-                count: network.count,
-                x: Float32Array.from(network.x),
-                y: Float32Array.from(network.y),
-                r: dotRadii(config, network.count),
-                ...edgePairs(network),
-                reproduction: reproductionCurve(network, seededRandom(config.seed ^ REPRODUCTION_SALT)),
-            };
-            this.orders.clear();
-            this.state = null;
-            this.runKey = "";
-        }
-        return this.info;
+        const network = this.populate(config);
+        const info = {
+            key: networkKey(config),
+            width: network.width,
+            height: network.height,
+            count: network.count,
+            x: Float32Array.from(network.x),
+            y: Float32Array.from(network.y),
+            r: dotRadii(config, network.count),
+            ...edgePairs(network),
+            reproduction: reproductionCurve(network, seededRandom(config.seed ^ REPRODUCTION_SALT)),
+        };
+        this.network = withoutEdges(network);
+        return info;
+    }
+
+    /** Builds the people for `config` (network and ages), and forgets the last ones and their run. */
+    private populate(config: NetworkConfig) {
+        // Let go of the old network first, so the two are never both in memory.
+        this.network = null;
+        this.state = null;
+        this.lapses = null;
+        this.scale = null;
+        this.runKey = "";
+        this.orders.clear();
+        const { network, ages } = buildSimulationPopulation(config);
+        this.ages = ages!;
+        this.population = network.count;
+        return network;
     }
 
     /** A fresh run at day 0 on the current network. */
