@@ -243,9 +243,9 @@ export const LOOP_PAUSE_MS = 2600;
 /* ─── Network ─── */
 
 /** The population it opens with. */
-export const POPULATION = 250;
+export const POPULATION = 1000;
 /** Population sizes offered (each a fresh network; a million take about two seconds to build). */
-export const POPULATION_SIZES = [250, 1000, 5000, 20000, 100000, 1000000];
+export const POPULATION_SIZES = [1000, 5000, 20000, 100000, 1000000];
 
 export interface NetworkLayout {
     id: string;

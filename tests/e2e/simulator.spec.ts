@@ -9,7 +9,7 @@ test.describe("epidemic simulator", () => {
         await expect(page).toHaveTitle("Epidemic simulator");
         await expect(page.getByRole("heading", { level: 1, name: "Epidemic simulator" })).toBeVisible();
         await expect(page.locator("[data-ready=true] canvas")).toBeVisible();
-        await expect(network(page)).toHaveAttribute("data-node-count", "250");
+        await expect(network(page)).toHaveAttribute("data-node-count", "1000");
         await expect.poll(() => isPlaying(page)).toBe(true);
     });
 
