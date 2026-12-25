@@ -10,6 +10,9 @@ export default defineConfig({
     testDir: "tests/e2e",
     fullyParallel: true,
     retries: process.env.CI ? 1 : 0,
+    // CI machines are several times slower, and draw WebGL without a GPU.
+    timeout: process.env.CI ? 60_000 : 30_000,
+    expect: { timeout: process.env.CI ? 15_000 : 5_000 },
     reporter: process.env.CI ? "github" : "list",
     use: {
         baseURL: `http://localhost:${PORT}`,

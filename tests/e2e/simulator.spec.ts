@@ -15,18 +15,18 @@ test.describe("epidemic simulator", () => {
 
     test("fits phones without scrolling sideways, even with long counts", async ({ page }, testInfo) => {
         test.skip(testInfo.project.name !== "mobile", "phone widths");
-        for (const width of [320, 360, 390, 430]) {
+        await page.goto("/?people=100000&disease=ebola&auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        // The deaths readout at its longest for this population.
+        await page
+            .locator("dl dd")
+            .last()
+            .locator("span")
+            .first()
+            .evaluate((element) => (element.textContent = "100,000"));
+        for (const width of [430, 390, 360, 320]) {
             await page.setViewportSize({ width, height: 800 });
-            await page.goto("/?people=100000&disease=ebola&auto=0");
-            await expect(page.locator("[data-ready=true]")).toBeVisible();
-            // The deaths readout at its longest for this population.
-            await page
-                .locator("dl dd")
-                .last()
-                .locator("span")
-                .first()
-                .evaluate((element) => (element.textContent = "100,000"));
-            expect(await page.evaluate(() => document.documentElement.scrollWidth), `page at ${width}px`).toBe(width);
+            await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `page at ${width}px` }).toBe(width);
         }
     });
 
@@ -117,12 +117,26 @@ test.describe("epidemic simulator", () => {
 
         // A scroll of the side panel that started elsewhere and passes over the slider leaves it alone.
         // (Started over a heading, not a slider: the Advanced summary.)
-        const heading = (await page.locator("summary", { hasText: /advanced/i }).boundingBox())!;
-        await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2);
-        await page.mouse.wheel(0, 40);
-        await page.mouse.move(track.x + track.width / 2, track.y + track.height - 6);
-        await page.mouse.wheel(0, -100);
+        // Sent from the page, so a slow machine can't stretch the gap between the two into a new scroll.
+        const heading = page.locator("summary", { hasText: /advanced/i });
+        const passOver = async (gapMs: number) => {
+            const target = await slider.elementHandle();
+            await heading.evaluate(
+                async (from, { target, gapMs }) => {
+                    const scroll = (element: Element, deltaY: number) =>
+                        element.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true }));
+                    scroll(from, 40);
+                    if (gapMs) await new Promise((resolve) => setTimeout(resolve, gapMs));
+                    scroll(target!, -100);
+                },
+                { target, gapMs },
+            );
+        };
+        await passOver(0);
         await expect(slider).toHaveValue("1");
+        // Once that scroll is over, the slider listens again.
+        await passOver(500);
+        await expect(slider).toHaveValue("3");
     });
 
     test("the scroll wheel zooms the network about the pointer; double-click shows it whole again", async ({ page }, testInfo) => {
