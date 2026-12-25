@@ -5,12 +5,15 @@
 import { MAJOR_OUTBREAK_SHARE, type Spread, luckSeed, spreadOf } from "epidemic-engine/advanced";
 import type { NetworkConfig } from "./catalog";
 import type { SimulationEngine, StartRequest } from "./engine";
-import { MAX_THEORY_DAYS } from "./simulation-config";
 
 /** Outbreaks per setup. */
 export const ENSEMBLE_RUNS = 100;
-/** Outbreaks run at most this long (with waning immunity they can go on for good). */
-export const ENSEMBLE_DAYS = MAX_THEORY_DAYS;
+/**
+ * Outbreaks still going after this many years are stopped there: with waning immunity they can go on for good. The
+ * view's wording follows.
+ */
+export const ENSEMBLE_YEARS = 3;
+export const ENSEMBLE_DAYS = 365 * ENSEMBLE_YEARS;
 
 /** Mixed into each run's seed for who starts infected. */
 const CASES_SALT = 0x52dce729;
@@ -30,6 +33,8 @@ export interface EnsembleRun {
     infected: Uint32Array;
     everInfected: number;
     deaths: number;
+    /** Still going when it was stopped, after `ENSEMBLE_YEARS`. */
+    ongoing: boolean;
 }
 
 /** Runs the `run`th outbreak on an engine whose network is ready (`prepare`). */
@@ -41,6 +46,7 @@ export const runOutbreak = (engine: SimulationEngine, { start, deathsIn }: Ensem
         infected: Uint32Array.from([first.infected, ...last.days.map((day) => day.infected)]),
         everInfected: last.everInfected,
         deaths: last.counts[deathsIn],
+        ongoing: last.infected > 0,
     };
 };
 
@@ -57,6 +63,8 @@ export interface EnsembleSummary {
     /** How many outbreaks this covers, and the share that fizzled (infected under `MAJOR_OUTBREAK_SHARE` of people). */
     runs: number;
     fizzled: number;
+    /** The share still going after `ENSEMBLE_YEARS`, when they were stopped. */
+    ongoing: number;
     /** Over those that took off; null if none did. */
     major: { bands: Bands; everInfected: Spread; peak: Spread; peakDay: Spread; deaths: Spread } | null;
 }
@@ -93,6 +101,7 @@ export const summarizeRuns = (runs: EnsembleRun[], people: number): EnsembleSumm
     return {
         runs: runs.length,
         fizzled: runs.length ? 1 - major.length / runs.length : 0,
+        ongoing: runs.length ? runs.filter((run) => run.ongoing).length / runs.length : 0,
         major: major.length
             ? {
                   bands: bandsOf(major),

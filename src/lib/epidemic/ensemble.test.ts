@@ -1,7 +1,7 @@
 import { PathogenId } from "epidemic-engine/advanced";
 import { describe, expect, it } from "vitest";
 import { SimulationEngine } from "./engine";
-import { type EnsembleRequest, type EnsembleRun, runOutbreak, summarizeRuns } from "./ensemble";
+import { ENSEMBLE_YEARS, type EnsembleRequest, type EnsembleRun, runOutbreak, summarizeRuns } from "./ensemble";
 import { networkConfigOf, runInputs } from "./machine";
 import { NETWORK_LAYOUTS, agePathogenOf, effectiveFeatures, modelOf, resolveSetup } from "./simulation-config";
 
@@ -30,7 +30,12 @@ const requestFor = (indexCases: number[] | null = null): { request: EnsembleRequ
     };
 };
 
-const run = (infected: number[], everInfected: number, deaths = 0): EnsembleRun => ({ infected: Uint32Array.from(infected), everInfected, deaths });
+const run = (infected: number[], everInfected: number, deaths = 0): EnsembleRun => ({
+    infected: Uint32Array.from(infected),
+    everInfected,
+    deaths,
+    ongoing: infected[infected.length - 1] > 0,
+});
 
 describe("running many outbreaks", () => {
     it("runs each to its end, the same every time, whatever ran before it", () => {
@@ -39,6 +44,7 @@ describe("running many outbreaks", () => {
         for (const result of results) {
             expect(result.infected[0]).toBe(1);
             expect(result.infected[result.infected.length - 1]).toBe(0);
+            expect(result.ongoing).toBe(false);
             expect(result.everInfected).toBeGreaterThanOrEqual(Math.max(...result.infected));
         }
         expect(new Set(results.map((result) => result.infected.join())).size).toBeGreaterThan(1);
@@ -61,6 +67,23 @@ describe("running many outbreaks", () => {
         };
         expect(casesOf(null).size).toBe(5);
         expect([...casesOf([12, 40])]).toEqual(["12,40"]);
+    });
+});
+
+describe("outbreaks that never die out", () => {
+    it("are stopped after the most years they may run", () => {
+        const { engine, request } = requestFor();
+        // Protection that's gone within days, so people keep being infected again.
+        const { params, features } = request.start;
+        const start = {
+            ...request.start,
+            features: { ...features, waning: true },
+            params: { ...params, immunityDelay: 0, immunityHalfLife: 30, ifr: 0 },
+            agePathogen: null,
+        };
+        const result = runOutbreak(engine, { ...request, start: { ...start, count: 5 } }, 0);
+        expect(result.ongoing).toBe(true);
+        expect(result.infected.length).toBe(365 * ENSEMBLE_YEARS + 1);
     });
 });
 
@@ -88,6 +111,10 @@ describe("summing them up", () => {
     });
 
     it("has no ranges when none took off", () => {
-        expect(summarizeRuns([run([1, 0], 1)], 1000)).toEqual({ runs: 1, fizzled: 1, major: null });
+        expect(summarizeRuns([run([1, 0], 1)], 1000)).toEqual({ runs: 1, fizzled: 1, ongoing: 0, major: null });
+    });
+
+    it("counts those still going when they were stopped", () => {
+        expect(summarizeRuns([run([5, 4], 50), run([5, 0], 50), run([5, 0], 50), run([1, 0], 1)], 1000).ongoing).toBeCloseTo(0.25);
     });
 });

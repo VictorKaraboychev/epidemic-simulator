@@ -10,7 +10,7 @@ import { EnsembleChart } from "@/components/patterns/epidemic-simulator/ensemble
 import { compartmentColor } from "@/components/patterns/epidemic-simulator/sird-style";
 import { useEnsemble } from "@/hooks/use-ensemble";
 import type { EpidemicSimulation } from "@/hooks/use-epidemic-simulation";
-import { ENSEMBLE_RUNS, type EnsembleSummary } from "@/lib/epidemic/ensemble";
+import { ENSEMBLE_RUNS, ENSEMBLE_YEARS, type EnsembleSummary } from "@/lib/epidemic/ensemble";
 import { cx } from "@/utils/cx";
 import { PERCENT_FORMAT } from "@/utils/format/number";
 
@@ -40,7 +40,7 @@ export const OutbreakPanel = ({ simulation, height }: { simulation: EpidemicSimu
                         <InfoTooltip
                             label={t("infoLabel", { total })}
                             title={t("infoTitle", { total })}
-                            description={t("infoDescription", { share: format.number(MAJOR_OUTBREAK_SHARE, PERCENT_FORMAT) })}
+                            description={t("infoDescription", { share: format.number(MAJOR_OUTBREAK_SHARE, PERCENT_FORMAT), years: ENSEMBLE_YEARS })}
                         />
                     )}
                 </div>
@@ -59,6 +59,7 @@ export const OutbreakPanel = ({ simulation, height }: { simulation: EpidemicSimu
                             <EnsembleChart
                                 bands={summary.major.bands}
                                 runs={summary.runs}
+                                stopped={summary.ongoing > 0}
                                 current={simulation.history?.infected.subarray(0, simulation.history.length) ?? []}
                                 minDays={simulation.chartDays}
                                 height={height}
@@ -69,7 +70,12 @@ export const OutbreakPanel = ({ simulation, height }: { simulation: EpidemicSimu
                             </p>
                         )}
                     </div>
-                    <Outcomes summary={summary} stale={stale} progress={done < total && !failed ? t("progress", { done, total }) : null} />
+                    <Outcomes
+                        summary={summary}
+                        waning={simulation.features.waning}
+                        stale={stale}
+                        progress={done < total && !failed ? t("progress", { done, total }) : null}
+                    />
                 </div>
             )}
         </div>
@@ -100,13 +106,19 @@ const Legend = () => {
     );
 };
 
-/** How the outbreaks turned out: the share that fizzled, then each outcome's median and middle 95% over the rest. */
-const Outcomes = ({ summary, stale, progress }: { summary: EnsembleSummary | null; stale: boolean; progress: string | null }) => {
+/**
+ * How the outbreaks turned out: the share that fizzled and, where immunity wanes, that were still going when stopped;
+ * then each outcome's median and middle 95% over those that took off.
+ */
+const Outcomes = ({ summary, waning, stale, progress }: { summary: EnsembleSummary | null; waning: boolean; stale: boolean; progress: string | null }) => {
     const t = useTranslations("simulator.runs");
     const format = useFormatter();
     const percent = (value: number) => format.number(value, PERCENT_FORMAT);
     const count = (value: number) => format.number(Math.round(value));
     const major = summary?.major;
+    const years = ENSEMBLE_YEARS;
+    // Totals only cover the years they ran for, which matters once any were stopped.
+    const stopped = summary !== null && summary.ongoing > 0;
     const outcome = (label: string, spread: Spread | undefined, show: (value: number) => string) => ({
         label,
         value: spread ? show(spread.median) : "–",
@@ -114,18 +126,21 @@ const Outcomes = ({ summary, stale, progress }: { summary: EnsembleSummary | nul
     });
     const rows = [
         { label: t("fizzled"), value: summary ? percent(summary.fizzled) : "–", range: "" },
-        outcome(t("everInfected"), major?.everInfected, percent),
+        ...(waning || stopped ? [{ label: t("ongoing", { years }), value: summary ? percent(summary.ongoing) : "–", range: "" }] : []),
+        outcome(stopped ? t("everInfectedWithin", { years }) : t("everInfected"), major?.everInfected, percent),
         outcome(t("peak"), major?.peak, percent),
         outcome(t("peakDay"), major?.peakDay, count),
-        outcome(t("deaths"), major?.deaths, count),
+        outcome(stopped ? t("deathsWithin", { years }) : t("deaths"), major?.deaths, count),
     ];
 
     return (
-        <div className={cx("w-full shrink-0 transition-opacity duration-200 sm:w-72", stale && "opacity-40")}>
+        <div className={cx("w-full shrink-0 transition-opacity duration-200 sm:w-80", stale && "opacity-40")}>
             <table aria-label={t("outcomes")} className="w-full text-sm">
                 <thead>
                     <tr className="font-mono text-xs text-quaternary">
-                        <td />
+                        <td>
+                            <span role="status">{progress}</span>
+                        </td>
                         <th scope="col" className="pb-1 text-right font-normal">
                             {t("median")}
                         </th>
@@ -146,9 +161,6 @@ const Outcomes = ({ summary, stale, progress }: { summary: EnsembleSummary | nul
                     ))}
                 </tbody>
             </table>
-            <p role="status" className="mt-2 min-h-4 font-mono text-xs text-quaternary">
-                {progress}
-            </p>
         </div>
     );
 };

@@ -27,6 +27,7 @@ const COLOR = compartmentColor("i");
 export const EnsembleChart = ({
     bands,
     runs,
+    stopped,
     current,
     minDays,
     height,
@@ -35,6 +36,8 @@ export const EnsembleChart = ({
     bands: Bands;
     /** How many outbreaks the bands cover. */
     runs: number;
+    /** Some were still going on the bands' last day, when they were stopped: nothing is known of them after it. */
+    stopped: boolean;
     /** People infected each day in the run on screen. */
     current: ArrayLike<number>;
     /** The x-axis spans at least this many days (longer if an outbreak does). */
@@ -74,16 +77,21 @@ export const EnsembleChart = ({
     };
 
     const day = hoverDay === null ? null : Math.min(hoverDay, maxDay);
-    // Past their last day, every outbreak is over.
+    // Past the bands' last day every outbreak is over, unless some were stopped there.
+    const known = day !== null && (day <= lastDay || !stopped);
     const on = (values: ArrayLike<number>) => format.number(Math.round(values[day!] ?? 0));
     const range = (low: ArrayLike<number>, high: ArrayLike<number>) => t("runs.range", { low: on(low), high: on(high) });
     const rows =
         day === null
             ? []
             : [
-                  { key: "median", label: t("runs.median"), value: on(bands.median) },
-                  { key: "middle50", label: t("runs.middle50"), value: range(bands.low50, bands.high50) },
-                  { key: "middle95", label: t("runs.middle95"), value: range(bands.low95, bands.high95) },
+                  ...(known
+                      ? [
+                            { key: "median", label: t("runs.median"), value: on(bands.median) },
+                            { key: "middle50", label: t("runs.middle50"), value: range(bands.low50, bands.high50) },
+                            { key: "middle95", label: t("runs.middle95"), value: range(bands.low95, bands.high95) },
+                        ]
+                      : []),
                   ...(day < current.length ? [{ key: "current", label: t("runs.one"), value: on(current) }] : []),
               ];
     const tooltipLeft = day === null ? 0 : (x(day) / width) * 100;
@@ -149,7 +157,16 @@ export const EnsembleChart = ({
                 {day !== null && (
                     <g>
                         <line x1={x(day)} x2={x(day)} y1={pad.top} y2={bottom} className="stroke-border-primary" strokeWidth={1} />
-                        <circle cx={x(day)} cy={y(bands.median[day] ?? 0)} r={CHART_MARKER_RADIUS} fill={COLOR} className="stroke-surface" strokeWidth={2} />
+                        {known && (
+                            <circle
+                                cx={x(day)}
+                                cy={y(bands.median[day] ?? 0)}
+                                r={CHART_MARKER_RADIUS}
+                                fill={COLOR}
+                                className="stroke-surface"
+                                strokeWidth={2}
+                            />
+                        )}
                     </g>
                 )}
             </svg>
