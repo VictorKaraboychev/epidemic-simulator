@@ -17,6 +17,7 @@ import {
 import { effectivePopulation, networkKey, randomSeed } from "@/lib/epidemic/catalog";
 import type { Frame } from "@/lib/epidemic/engine";
 import { createEngineClient } from "@/lib/epidemic/engine-client";
+import type { EnsembleRequest } from "@/lib/epidemic/ensemble";
 import { initialState, runInputs, runKeyOf, simulationReducer } from "@/lib/epidemic/machine";
 import {
     BEHIND_SHARE,
@@ -311,8 +312,27 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
     const dead = model.compartments.findIndex((compartment) => compartment.dead);
     const deaths = frame && currentRun ? frame.counts[dead] : 0;
 
+    /** These settings, for running many outbreaks (see `useEnsemble`): null until the network is ready. */
+    const ensemble: EnsembleRequest | null = networkReady
+        ? {
+              config: networkConfig,
+              start: {
+                  features,
+                  seed: setup.seed,
+                  indexCases: setup.indexCases,
+                  count: setup.params.initialCases,
+                  vaccinated,
+                  params: runParams,
+                  beta,
+                  agePathogen,
+              },
+              deathsIn: dead,
+          }
+        : null;
+
     return {
         ...settings,
+        ensemble,
         /** The settings alone, stable while a run plays: for the settings panels. */
         settings,
         phase,
