@@ -128,7 +128,8 @@ export const SimulatorPage = () => {
                     </Overline>
                     <InfectionTimeline simulation={simulation.settings} />
                 </section>
-                <aside className={`relative flex w-full flex-col gap-6 p-5 lg:min-h-0 lg:flex-1 lg:scrollbar-thin lg:overflow-y-auto ${PANEL}`}>
+                {/* A panel only beside the network, where it scrolls: stacked below it, the card would just take up width. */}
+                <aside className="relative flex w-full flex-col gap-6 pt-2 lg:min-h-0 lg:flex-1 lg:scrollbar-thin lg:overflow-y-auto lg:rounded-2xl lg:bg-surface lg:p-5 lg:ring-1 lg:ring-secondary">
                     {/* One section: the parameters, the model's optional parts (waning, vaccination, superspreading), then Advanced. */}
                     <ParameterControls
                         simulation={simulation.settings}
