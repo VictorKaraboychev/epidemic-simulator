@@ -3,11 +3,12 @@ import { Loading02 } from "@untitledui/icons";
 import { useFormatter, useTranslations } from "use-intl";
 import { Button } from "@/components/base/buttons/button";
 import { Overline } from "@/components/base/heading/heading";
-import { RunControls, SimulationChart } from "@/components/patterns/epidemic-simulator/chart-panel";
+import { RunControls } from "@/components/patterns/epidemic-simulator/chart-panel";
 import { ContactNetwork } from "@/components/patterns/epidemic-simulator/contact-network";
 import { InfectionTimeline } from "@/components/patterns/epidemic-simulator/infection-timeline";
 import { ModelControls } from "@/components/patterns/epidemic-simulator/model-controls";
 import { NetworkLegend } from "@/components/patterns/epidemic-simulator/network-legend";
+import { OutbreakPanel } from "@/components/patterns/epidemic-simulator/outbreak-panel";
 import { ParameterControls } from "@/components/patterns/epidemic-simulator/parameter-controls";
 import { PopulationPicker } from "@/components/patterns/epidemic-simulator/population-picker";
 import { PopulationSize } from "@/components/patterns/epidemic-simulator/population-size";
@@ -112,7 +113,7 @@ export const SimulatorPage = () => {
                 </div>
 
                 <div className={`p-4 ${PANEL}`}>
-                    <SimulationChart simulation={simulation} height={CHART_HEIGHT} />
+                    <OutbreakPanel simulation={simulation} height={CHART_HEIGHT} />
                     <RunControls simulation={simulation} className="mt-3 border-t border-secondary pt-3" />
                 </div>
             </section>

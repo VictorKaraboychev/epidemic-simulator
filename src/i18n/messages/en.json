@@ -255,6 +255,33 @@
             "sharedPeriod": "Fatal cases use the same infectious period (no separate estimate).",
             "fitted": "fitted so simulated outbreaks have the published generation interval, {generationInterval}"
         },
+        "runs": {
+            "viewLabel": "Epidemic curve",
+            "one": "This run",
+            "many": "{total} runs",
+            "oneTitle": "People by day",
+            "manyTitle": "People infected by day",
+            "infoLabel": "About the {total} runs",
+            "infoTitle": "{total} outbreaks, same settings",
+            "infoDescription": "How much chance alone changes the outcome. All share this network; each has its own luck and, unless you picked them, its own initial infected. The chart shows the outbreaks that took off (infected at least {share} of people): on each day, their median and the ranges the middle 50% and 95% fall in. Any still going after {years, plural, one {a year} other {# years}} (possible when immunity wanes) are stopped there. Changing a setting runs them again.",
+            "chartLabel": "People infected by day across {runs} outbreaks: the median and the middle 50% and 95%, with this run for comparison. Use the left and right arrow keys to read a day.",
+            "median": "Median",
+            "middle50": "Middle 50%",
+            "middle95": "Middle 95%",
+            "progress": "{done} of {total} done",
+            "failed": "Couldn’t run them in this browser.",
+            "noneTookOff": "None took off",
+            "outcomes": "Outcomes: median (middle 95%)",
+            "fizzled": "Fizzled out",
+            "ongoing": "Still going after {years, plural, one {a year} other {# years}}",
+            "everInfected": "Ever infected",
+            "everInfectedWithin": "Ever infected in {years, plural, one {a year} other {# years}}",
+            "peak": "Peak infected",
+            "peakDay": "Peak day",
+            "deaths": "Deaths",
+            "deathsWithin": "Deaths in {years, plural, one {a year} other {# years}}",
+            "range": "{low}–{high}"
+        },
         "theory": {
             "legend": "Simulation",
             "tooltip": "Theory"

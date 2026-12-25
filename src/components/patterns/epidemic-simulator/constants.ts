@@ -70,6 +70,8 @@ export const CHART_DAY_LABEL_INSET = 4;
 export const CHART_LINE_WIDTH = 2;
 /** Theory lines: light and dashed, behind the simulation. */
 export const CHART_THEORY = { width: 1.5, opacity: 0.45, dash: "4 4" };
+/** Many outbreaks: padding (no end labels), the middle 95% and 50%'s shades, and the thin line of the run on screen. */
+export const CHART_ENSEMBLE = { pad: { ...CHART_PAD, right: 8 }, opacity95: 0.15, opacity50: 0.3, currentWidth: 1.25 };
 /** End labels closer than this are nudged apart. */
 export const CHART_END_LABEL_GAP = 13;
 /** End label layout: offset from the line's end, then a short line key, then the value. */

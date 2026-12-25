@@ -7,8 +7,8 @@
 
 Watch an outbreak spread through a contact network of up to a million people. Pathogens from COVID-19 to Ebola are set
 from published estimates, every value cited, and you can change any of them, add waning immunity, vaccination or
-superspreading, and compare the stochastic run with the deterministic reference curve. Every setting goes into a
-shareable link.
+superspreading, compare the stochastic run with the deterministic reference curve, or run 100 outbreaks at once to see
+how much chance alone changes the outcome. Every setting goes into a shareable link.
 
 The science (networks, models, the event-driven run, the reference curve, R₀, pathogens) is the
 [epidemic-engine](https://github.com/VictorKaraboychev/epidemic-engine) package; this repository is the interactive
@@ -31,16 +31,17 @@ npm run format       # Prettier
 
 ## Where things live
 
-| What                                                                                   | Where                                                                                       |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| The page                                                                               | `src/pages/simulator.tsx`, in `src/components/layout/app-layout.tsx`                        |
-| The simulator's view, one component per part                                           | `src/components/patterns/epidemic-simulator/`                                               |
-| State and actions                                                                      | `src/hooks/use-epidemic-simulation.ts`, over a pure reducer (`src/lib/epidemic/machine.ts`) |
-| Parameters as sliders, layouts, timing, setup                                          | `src/lib/epidemic/simulation-config.ts`                                                     |
-| Running the engine in a Web Worker                                                     | `src/lib/epidemic/engine.ts`, `engine.worker.ts`, `engine-client.ts`                        |
-| Choices on top of the engine (offered pathogens, citation numbering, seeds, dot sizes) | `src/lib/epidemic/catalog.ts`                                                               |
-| All copy (English)                                                                     | `src/i18n/messages/en.json`                                                                 |
-| Base components and theme                                                              | `src/components/base/`, `src/styles/`                                                       |
+| What                                                                                   | Where                                                                                                   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| The page                                                                               | `src/pages/simulator.tsx`, in `src/components/layout/app-layout.tsx`                                    |
+| The simulator's view, one component per part                                           | `src/components/patterns/epidemic-simulator/`                                                           |
+| State and actions                                                                      | `src/hooks/use-epidemic-simulation.ts`, over a pure reducer (`src/lib/epidemic/machine.ts`)             |
+| Parameters as sliders, layouts, timing, setup                                          | `src/lib/epidemic/simulation-config.ts`                                                                 |
+| Running the engine in a Web Worker                                                     | `src/lib/epidemic/engine.ts`, `engine.worker.ts`, `engine-client.ts`                                    |
+| Running 100 outbreaks and summing them up                                              | `src/lib/epidemic/ensemble.ts`, `ensemble.worker.ts`, `ensemble-client.ts`, `src/hooks/use-ensemble.ts` |
+| Choices on top of the engine (offered pathogens, citation numbering, seeds, dot sizes) | `src/lib/epidemic/catalog.ts`                                                                           |
+| All copy (English)                                                                     | `src/i18n/messages/en.json`                                                                             |
+| Base components and theme                                                              | `src/components/base/`, `src/styles/`                                                                   |
 
 To update the engine, run `npm install epidemic-engine@latest`; its
 [changelog](https://github.com/VictorKaraboychev/epidemic-engine/blob/main/CHANGELOG.md) lists what changed. A new

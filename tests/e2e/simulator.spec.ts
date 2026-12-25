@@ -195,6 +195,49 @@ test.describe("epidemic simulator", () => {
         await expect(page.getByText(/US ages/)).toHaveCount(0);
     });
 
+    test("runs 100 outbreaks with the same settings, again when a setting changes", async ({ page }) => {
+        await page.goto("/");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await page.getByText("100 runs", { exact: true }).click();
+        // Auto run would keep moving on to new networks.
+        await expect(page.getByRole("switch", { name: "Auto run" })).not.toBeChecked();
+        const outcomes = page.getByRole("table", { name: /^Outcomes/ });
+        const progress = page.getByText(/^\d+ of 100 done$/);
+        await expect(page.getByRole("group", { name: /across 100 outbreaks/ })).toBeVisible();
+        await expect(progress).toHaveCount(0);
+        await expect(outcomes).toContainText(/Fizzled out\d+%/);
+        await expect(outcomes).toContainText(/Ever infected9\d%\d+%–\d+%/);
+        const before = await outcomes.textContent();
+        await page.getByText("5K", { exact: true }).click();
+        await expect(outcomes).not.toHaveText(before!);
+        await expect(page.getByRole("group", { name: /across 100 outbreaks/ })).toBeVisible();
+        await page.getByText("This run", { exact: true }).last().click();
+        await expect(page.getByRole("group", { name: /people in each compartment/ })).toBeVisible();
+    });
+
+    test("counts the outbreaks still going when they're stopped, where immunity wanes", async ({ page }) => {
+        await page.goto("/?auto=0&seed=12345");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await page.getByText("100 runs", { exact: true }).click();
+        const outcomes = page.getByRole("table", { name: /^Outcomes/ });
+        await expect(outcomes).toContainText(/Fizzled out\d+%/);
+        await expect(outcomes).not.toContainText("Still going");
+        // Immunity gone within weeks: the infection settles in for good.
+        await page.goto("/?auto=0&seed=12345&disease=custom&beta=0.3&contacts=6&ifr=0&waning=1&immunityHalfLife=30&cases=5");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await page.getByText("100 runs", { exact: true }).click();
+        await expect(outcomes).toContainText(/Still going after (a year|\d+ years)(9\d|100)%/, { timeout: 15_000 });
+        await expect(outcomes).toContainText(/Deaths in (a year|\d+ years)/);
+    });
+
+    test("says so when the 100 outbreaks can't run", async ({ page }) => {
+        await page.route(/ensemble\.worker/, (route) => route.abort());
+        await page.goto("/?auto=0");
+        await expect(page.locator("[data-ready=true]")).toBeVisible();
+        await page.getByText("100 runs", { exact: true }).click();
+        await expect(page.getByText("Couldn’t run them in this browser.")).toBeVisible();
+    });
+
     test("always includes the latent period, with its citation", async ({ page }) => {
         await page.goto("/");
         await expect(page.locator("[data-ready=true]")).toBeVisible();

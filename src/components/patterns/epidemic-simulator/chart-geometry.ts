@@ -53,6 +53,27 @@ export const linePath = (values: ArrayLike<number>, maxDay: number, x: (day: num
         .map(([day, value], i) => `${i === 0 ? "M" : "L"}${x(day).toFixed(1)},${y(value).toFixed(1)}`)
         .join("");
 
+/** The outline of a band between `low` and `high` (one value per day), as a closed SVG path. */
+export const bandPath = (
+    low: ArrayLike<number>,
+    high: ArrayLike<number>,
+    maxDay: number,
+    x: (day: number) => number,
+    y: (value: number) => number,
+    maxPoints = Infinity,
+) => {
+    const days = Math.min(low.length, high.length, maxDay + 1);
+    const back = linePoints(low, days, maxPoints).reverse();
+    return `${linePath(high, maxDay, x, y, maxPoints)}${back.map(([day, value]) => `L${x(day).toFixed(1)},${y(value).toFixed(1)}`).join("")}Z`;
+};
+
+/** A round number at or above `value`, for the top of an axis whose half is also labelled: 1, 2, 3, 4, 5, 6 or 8 × a power of ten. */
+export const niceTop = (value: number) => {
+    if (value <= 2) return 2;
+    const power = 10 ** Math.floor(Math.log10(value));
+    return ([1, 2, 3, 4, 5, 6, 8, 10].find((step) => step * power >= value) ?? 10) * power;
+};
+
 /**
  * Spreads end labels so none are closer than `gap`: top to bottom, each one is pushed below the one above;
  * then bottom to top, each is pulled back above the one below (and the last above `bottom`), so all stay in the plot.

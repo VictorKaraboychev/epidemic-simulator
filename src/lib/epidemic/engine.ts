@@ -109,6 +109,8 @@ export interface StartRequest {
     /** Hand-picked index cases, or null for the first `count` in the seed's order. */
     indexCases: number[] | null;
     count: number;
+    /** Without hand-picked ones: draw the index cases from this seed instead, so runs can start with different people. */
+    casesSeed?: number;
     /** People vaccinated before the outbreak (the first in the seed's vaccination order who aren't index cases). */
     vaccinated: number;
     /** The parameters in effect at the start, so day 0's frame (who is protected, Rₑ) is right before the first step. */
@@ -169,6 +171,17 @@ const edgePairs = (network: Network) => {
         }
     }
     return { links, distant };
+};
+
+/** `count` different people with at least one contact, drawn from `seed` (quicker than ordering everyone to take a few). */
+const drawCases = (network: Network, count: number, seed: number) => {
+    const random = seededRandom(seed);
+    const cases = new Set<number>();
+    for (let attempt = 0; cases.size < count && attempt < 1000 * count; attempt++) {
+        const person = Math.floor(random() * network.count);
+        if (network.offsets[person + 1] > network.offsets[person]) cases.add(person);
+    }
+    return [...cases];
 };
 
 const NO_EDGES = { edgeA: new Int32Array(0), edgeB: new Int32Array(0), edgeKind: new Uint8Array(0) };
@@ -241,6 +254,11 @@ export class SimulationEngine {
         return info;
     }
 
+    /** Builds the people for `config` for runs nobody watches: like `configure`, without what the view needs. */
+    prepare(config: NetworkConfig) {
+        this.network = withoutEdges(this.populate(config));
+    }
+
     /** Builds the people for `config` (network and ages), and forgets the last ones and their run. */
     private populate(config: NetworkConfig) {
         // Let go of the old network first, so the two are never both in memory.
@@ -257,9 +275,10 @@ export class SimulationEngine {
     }
 
     /** A fresh run at day 0 on the current network. */
-    start({ runKey, features, seed, run, indexCases, count, vaccinated, params, beta, agePathogen }: StartRequest): Frame {
+    start({ runKey, features, seed, run, indexCases, count, casesSeed, vaccinated, params, beta, agePathogen }: StartRequest): Frame {
         const network = this.requireNetwork();
-        const cases = indexCases ?? seededIndexCases(this.order("index", seed), network, count);
+        const cases =
+            indexCases ?? (casesSeed === undefined ? seededIndexCases(this.order("index", seed), network, count) : drawCases(network, count, casesSeed));
         const vaccinatedPeople = features.vaccination ? seededVaccinated(this.order("vaccination", seed), cases, vaccinated) : [];
         this.model = seirdModel(features);
         this.superspreading = features.superspreading;
