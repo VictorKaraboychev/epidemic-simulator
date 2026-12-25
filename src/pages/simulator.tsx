@@ -3,6 +3,7 @@ import { Loading02 } from "@untitledui/icons";
 import { useFormatter, useTranslations } from "use-intl";
 import { Button } from "@/components/base/buttons/button";
 import { Overline } from "@/components/base/heading/heading";
+import { InfoTooltip } from "@/components/base/info-tooltip/info-tooltip";
 import { RunControls } from "@/components/patterns/epidemic-simulator/chart-panel";
 import { ContactNetwork } from "@/components/patterns/epidemic-simulator/contact-network";
 import { InfectionTimeline } from "@/components/patterns/epidemic-simulator/infection-timeline";
@@ -19,6 +20,7 @@ import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useEpidemicSimulation } from "@/hooks/use-epidemic-simulation";
 import { useIsVisible } from "@/hooks/use-is-visible";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { useSimulationUrl } from "@/hooks/use-simulation-url";
 import { useSpaceKey } from "@/hooks/use-space-key";
@@ -28,6 +30,9 @@ import { layoutForAspect } from "@/lib/epidemic/simulation-config";
 const CHART_HEIGHT = 180;
 /** The canvas size to assume before it is measured; only its shape matters (it picks the network layout). */
 const INITIAL_CANVAS = { width: 1200, height: 700 };
+
+/** The network and the settings are side by side (Tailwind's `lg`). */
+const SIDE_BY_SIDE = "(min-width: 64rem)";
 
 /** A panel on the page: the surface colour, rounded, with a hairline ring. */
 const PANEL = "rounded-2xl bg-surface ring-1 ring-secondary";
@@ -45,6 +50,8 @@ export const SimulatorPage = () => {
     const rootRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const sourcesRef = useRef<HTMLDetailsElement>(null);
+    const timelineRef = useRef<HTMLElement>(null);
+    const wide = useMediaQuery(SIDE_BY_SIDE);
 
     const canvas = useElementSize(canvasRef, INITIAL_CANVAS);
     const url = useSimulationUrl();
@@ -122,13 +129,21 @@ export const SimulatorPage = () => {
                     stretching the window. */}
             <div className="flex w-full shrink-0 flex-col gap-4 lg:min-h-0 lg:w-[23rem]">
                 {/* An infection's course from exposure, in its own card above the settings that shape it. */}
-                <section aria-labelledby="timeline-title" className={`p-4 ${PANEL}`}>
-                    <Overline id="timeline-title" className="mb-2.5">
-                        {t("timelineTitle")}
-                    </Overline>
+                <section ref={timelineRef} aria-labelledby="timeline-title" className={`p-4 ${PANEL}`}>
+                    <div className="mb-2.5 flex items-center gap-1">
+                        <Overline id="timeline-title">{t("timelineTitle")}</Overline>
+                        <InfoTooltip
+                            label={t("timelineInfoLabel")}
+                            title={t("timelineTitle")}
+                            description={t("timelineInfo")}
+                            placement={wide ? "left" : "top"}
+                            anchorRef={timelineRef}
+                        />
+                    </div>
                     <InfectionTimeline simulation={simulation.settings} />
                 </section>
-                <aside className={`relative flex w-full flex-col gap-6 p-5 lg:min-h-0 lg:flex-1 lg:scrollbar-thin lg:overflow-y-auto ${PANEL}`}>
+                {/* A panel only beside the network, where it scrolls: stacked below it, the card would just take up width. */}
+                <aside className="relative flex w-full flex-col gap-6 pt-2 lg:min-h-0 lg:flex-1 lg:scrollbar-thin lg:overflow-y-auto lg:rounded-2xl lg:bg-surface lg:p-5 lg:ring-1 lg:ring-secondary">
                     {/* One section: the parameters, the model's optional parts (waning, vaccination, superspreading), then Advanced. */}
                     <ParameterControls
                         simulation={simulation.settings}

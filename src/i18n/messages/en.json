@@ -37,7 +37,6 @@
             "profileChartLabel": "An infection's course from exposure: latent, infectious, then recovered or died, with infectiousness by day; mean generation interval {mean}",
             "profileMean": "generation interval {mean}",
             "profileDays": "{days} days",
-            "profileCaption": "Top: infected people by stage, each day since exposure (darker red: more infectious). Bottom: how infectious they are on average while infectious. Dashed: the mean time to infecting someone.",
             "fadesFlat": "Never",
             "profileExposure": "Exposure",
             "infectiousness": "Infectiousness",
@@ -394,6 +393,8 @@
         "building": "Building a network of {people} people…",
         "failed": "The simulation stopped working.",
         "retry": "Try again",
-        "timelineTitle": "Course of an infection"
+        "timelineTitle": "Course of an infection",
+        "timelineInfoLabel": "About the course of an infection",
+        "timelineInfo": "Top: infected people by stage, each day since exposure (darker red: more infectious). Bottom: how infectious they are on average while infectious. Dashed: the mean time to infecting someone."
     }
 }
