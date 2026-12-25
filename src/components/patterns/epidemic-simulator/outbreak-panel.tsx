@@ -12,21 +12,21 @@ import { ENSEMBLE_RUNS, ENSEMBLE_YEARS, type EnsembleSummary } from "@/lib/epide
 import { cx } from "@/utils/cx";
 import { PERCENT_FORMAT } from "@/utils/format/number";
 
-type View = "one" | "many";
+type View = "single" | "multiple";
 
 /** The epidemic curve: this run's, or how `ENSEMBLE_RUNS` outbreaks with the same settings turn out. */
 export const OutbreakPanel = ({ simulation, height }: { simulation: EpidemicSimulation; height: number }) => {
     const t = useTranslations("simulator.runs");
     const format = useFormatter();
-    const [view, setView] = useState<View>("one");
-    const many = view === "many";
+    const [view, setView] = useState<View>("single");
+    const many = view === "multiple";
     const { summary, stale, done, failed } = useEnsemble(simulation.ensemble, many);
     const total = ENSEMBLE_RUNS;
 
     const choose = (next: View) => {
         setView(next);
         // Auto run moves on to a new network after every run, which would start these over each time.
-        if (next === "many" && simulation.setup.autoRun) simulation.setAutoRun(false);
+        if (next === "multiple" && simulation.setup.autoRun) simulation.setAutoRun(false);
     };
 
     return (
@@ -45,8 +45,8 @@ export const OutbreakPanel = ({ simulation, height }: { simulation: EpidemicSimu
                     )}
                 </div>
                 <ChipGroup aria-label={t("viewLabel")} size="xs" value={view} onChange={(key) => choose(key as View)} className="ml-auto sm:order-1">
-                    <Chip id="one">{t("one")}</Chip>
-                    <Chip id="many">{t("many", { total })}</Chip>
+                    <Chip id="single">{t("single")}</Chip>
+                    <Chip id="multiple">{t("multiple")}</Chip>
                 </ChipGroup>
                 {many && <p className="text-xs text-quaternary max-sm:w-full">{t("hint")}</p>}
             </div>

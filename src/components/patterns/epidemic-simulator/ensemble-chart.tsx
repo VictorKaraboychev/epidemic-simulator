@@ -108,7 +108,7 @@ export const EnsembleChart = ({
 
     // The run on screen is named at its latest day, on whichever side has room.
     const now = Math.min(lastDay, current.length - 1);
-    const label = t("runs.one");
+    const label = t("runs.current");
     const labelLeft = x(Math.max(0, now)) + 8 + label.length * CHART_CHARACTER_WIDTH > pad.left + plotWidth;
 
     return (

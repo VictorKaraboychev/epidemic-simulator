@@ -257,8 +257,9 @@
         },
         "runs": {
             "viewLabel": "Epidemic curve",
-            "one": "This run",
-            "many": "{total} runs",
+            "single": "Single",
+            "multiple": "Multiple",
+            "current": "This run",
             "oneTitle": "People by day",
             "manyTitle": "{total} outbreaks",
             "progressTitle": "{done} of {total} outbreaks",
