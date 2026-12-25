@@ -215,32 +215,46 @@ test.describe("epidemic simulator", () => {
         await page.getByText("100 runs", { exact: true }).click();
         // Auto run would keep moving on to new networks.
         await expect(page.getByRole("switch", { name: "Auto run" })).not.toBeChecked();
-        const outcomes = page.getByRole("table", { name: /^Outcomes/ });
-        const progress = page.getByText(/^\d+ of 100 done$/);
-        await expect(page.getByRole("group", { name: /across 100 outbreaks/ })).toBeVisible();
-        await expect(progress).toHaveCount(0);
-        await expect(outcomes).toContainText(/Fizzled out\d+%/);
-        await expect(outcomes).toContainText(/Ever infected9\d%\d+%–\d+%/);
+        const outcomes = page.getByRole("table", { name: "Outcomes" });
+        await expect(outcomes).toContainText(/Took off\d+ of 100/);
+        await expect(outcomes).toContainText(/Ever infected9\d(–9\d)?%/);
+        await expect(outcomes).not.toContainText("Still going");
         const before = await outcomes.textContent();
         await page.getByText("5K", { exact: true }).click();
         await expect(outcomes).not.toHaveText(before!);
-        await expect(page.getByRole("group", { name: /across 100 outbreaks/ })).toBeVisible();
+        await expect(outcomes).toContainText(/Took off\d+ of 100/);
         await page.getByText("This run", { exact: true }).last().click();
         await expect(page.getByRole("group", { name: /people in each compartment/ })).toBeVisible();
     });
 
-    test("counts the outbreaks still going when they're stopped, where immunity wanes", async ({ page }) => {
+    test("sums up each of the 100 outbreaks, and plays the one chosen", async ({ page }) => {
         await page.goto("/?auto=0&seed=12345");
         await expect(page.locator("[data-ready=true]")).toBeVisible();
         await page.getByText("100 runs", { exact: true }).click();
-        const outcomes = page.getByRole("table", { name: /^Outcomes/ });
-        await expect(outcomes).toContainText(/Fizzled out\d+%/);
-        await expect(outcomes).not.toContainText("Still going");
+        const outcomes = page.getByRole("table", { name: "Outcomes" });
+        await expect(outcomes).toContainText(/Took off\d+ of 100/);
+        const before = await outcomes.textContent();
+        const chart = page.getByRole("group", { name: /in each of 100 outbreaks/ });
+        await chart.focus();
+        await page.keyboard.press("End");
+        await expect(chart).toContainText(/Peak of [\d,]+ on day \d+/);
+        const peak = Number((await chart.textContent())!.match(/on day (\d+)/)![1]);
+        await page.keyboard.press("Enter");
+        await expect.poll(() => isPlaying(page)).toBe(true);
+        await expect.poll(() => new URL(page.url()).searchParams.get("infected")).toMatch(/^\d+$/);
+        // The 100 stay as they were: watching one doesn't pick who starts infected in the others.
+        await page.waitForTimeout(1000);
+        await expect(outcomes).toHaveText(before!);
+        expect(peak).toBeGreaterThan(10);
+    });
+
+    test("counts the outbreaks still going when they're stopped, where immunity wanes", async ({ page }) => {
         // Immunity gone within weeks: the infection settles in for good.
         await page.goto("/?auto=0&seed=12345&disease=custom&beta=0.3&contacts=6&ifr=0&waning=1&immunityHalfLife=30&cases=5");
         await expect(page.locator("[data-ready=true]")).toBeVisible();
         await page.getByText("100 runs", { exact: true }).click();
-        await expect(outcomes).toContainText(/Still going after (a year|\d+ years)(9\d|100)%/, { timeout: 15_000 });
+        const outcomes = page.getByRole("table", { name: "Outcomes" });
+        await expect(outcomes).toContainText(/Still going after (a year|\d+ years)(9\d|100) of 100/, { timeout: 15_000 });
         await expect(outcomes).toContainText(/Deaths in (a year|\d+ years)/);
     });
 

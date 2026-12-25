@@ -205,7 +205,7 @@ export const EpidemicChart = ({ history, series, modelName, theory, population, 
             {active && activeDay !== null && (
                 <div
                     className={cx(
-                        "pointer-events-none absolute top-0 z-10 rounded-lg bg-primary-solid px-3 py-2 text-xs text-white shadow-lg",
+                        "pointer-events-none absolute top-0 z-10 rounded-lg bg-primary-solid px-3 py-2 text-xs text-white shadow-lg ring-1 ring-white/10",
                         tooltipLeft > CHART_TOOLTIP_FLIP ? "-translate-x-[calc(100%+12px)]" : "translate-x-3",
                     )}
                     style={{ left: `${tooltipLeft}%` }}

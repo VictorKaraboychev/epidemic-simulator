@@ -1,13 +1,11 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { MAJOR_OUTBREAK_SHARE, type Spread } from "epidemic-engine/advanced";
 import { useFormatter, useTranslations } from "use-intl";
 import { Chip, ChipGroup } from "@/components/base/chip-group/chip-group";
 import { Overline } from "@/components/base/heading/heading";
 import { InfoTooltip } from "@/components/base/info-tooltip/info-tooltip";
 import { SimulationChart } from "@/components/patterns/epidemic-simulator/chart-panel";
-import { CHART_ENSEMBLE } from "@/components/patterns/epidemic-simulator/constants";
 import { EnsembleChart } from "@/components/patterns/epidemic-simulator/ensemble-chart";
-import { compartmentColor } from "@/components/patterns/epidemic-simulator/sird-style";
 import { useEnsemble } from "@/hooks/use-ensemble";
 import type { EpidemicSimulation } from "@/hooks/use-epidemic-simulation";
 import { ENSEMBLE_RUNS, ENSEMBLE_YEARS, type EnsembleSummary } from "@/lib/epidemic/ensemble";
@@ -33,134 +31,89 @@ export const OutbreakPanel = ({ simulation, height }: { simulation: EpidemicSimu
 
     return (
         <div>
-            <div className="mb-2 flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="mb-2 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="flex items-center gap-1">
-                    <Overline>{many ? t("manyTitle") : t("oneTitle")}</Overline>
+                    <Overline role={many ? "status" : undefined}>
+                        {!many ? t("oneTitle") : done < total && !failed ? t("progressTitle", { done, total }) : t("manyTitle", { total })}
+                    </Overline>
                     {many && (
                         <InfoTooltip
                             label={t("infoLabel", { total })}
-                            title={t("infoTitle", { total })}
-                            description={t("infoDescription", { share: format.number(MAJOR_OUTBREAK_SHARE, PERCENT_FORMAT), years: ENSEMBLE_YEARS })}
+                            title={t("infoTitle")}
+                            description={t("infoDescription", { total, share: format.number(MAJOR_OUTBREAK_SHARE, PERCENT_FORMAT), years: ENSEMBLE_YEARS })}
                         />
                     )}
                 </div>
-                {many && <Legend />}
                 <ChipGroup aria-label={t("viewLabel")} size="xs" value={view} onChange={(key) => choose(key as View)} className="ml-auto sm:order-1">
                     <Chip id="one">{t("one")}</Chip>
                     <Chip id="many">{t("many", { total })}</Chip>
                 </ChipGroup>
+                {many && <p className="text-xs text-quaternary max-sm:w-full">{t("hint")}</p>}
             </div>
             {!many ? (
                 <SimulationChart simulation={simulation} height={height} />
             ) : (
-                <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
-                    <div className={cx("min-w-0 flex-1 transition-opacity duration-200", stale && "opacity-40")}>
-                        {summary?.major ? (
+                <div className={cx("flex flex-col gap-4 transition-opacity duration-200 sm:flex-row sm:gap-8", stale && "opacity-40")}>
+                    <div className="min-w-0 flex-1">
+                        {summary ? (
                             <EnsembleChart
-                                bands={summary.major.bands}
                                 runs={summary.runs}
-                                stopped={summary.ongoing > 0}
+                                people={simulation.population}
                                 current={simulation.history?.infected.subarray(0, simulation.history.length) ?? []}
-                                minDays={simulation.chartDays}
                                 height={height}
+                                onWatch={simulation.watchRun}
                             />
                         ) : (
                             <p className="grid place-items-center font-mono text-xs text-quaternary" style={{ height }}>
-                                {failed ? t("failed") : summary && done === total ? t("noneTookOff") : t("progress", { done, total })}
+                                {failed && t("failed")}
                             </p>
                         )}
                     </div>
-                    <Outcomes
-                        summary={summary}
-                        waning={simulation.features.waning}
-                        stale={stale}
-                        progress={done < total && !failed ? t("progress", { done, total }) : null}
-                    />
+                    <Outcomes summary={summary} waning={simulation.features.waning} />
                 </div>
             )}
         </div>
     );
 };
 
-/** What the lines and shades are. */
-const Legend = () => {
-    const t = useTranslations("simulator.runs");
-    const color = compartmentColor("i");
-    const swatch = (opacity: number) => <span aria-hidden="true" className="h-2.5 w-4 rounded-xs" style={{ backgroundColor: color, opacity }} />;
-    const items: { key: "median" | "middle50" | "middle95" | "one"; mark: ReactNode }[] = [
-        { key: "median", mark: <span aria-hidden="true" className="h-0.5 w-4 rounded-full" style={{ backgroundColor: color }} /> },
-        // The middle 50% lies over the middle 95%, so its shade is both.
-        { key: "middle50", mark: swatch(1 - (1 - CHART_ENSEMBLE.opacity50) * (1 - CHART_ENSEMBLE.opacity95)) },
-        { key: "middle95", mark: swatch(CHART_ENSEMBLE.opacity95) },
-        { key: "one", mark: <span aria-hidden="true" className="h-px w-4 bg-fg-primary" /> },
-    ];
-    return (
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-quaternary max-sm:order-1 max-sm:w-full sm:ml-auto">
-            {items.map(({ key, mark }) => (
-                <li key={key} className="flex items-center gap-1.5">
-                    {mark}
-                    {t(key)}
-                </li>
-            ))}
-        </ul>
-    );
-};
-
-/**
- * How the outbreaks turned out: the share that fizzled and, where immunity wanes, that were still going when stopped;
- * then each outcome's median and middle 95% over those that took off.
- */
-const Outcomes = ({ summary, waning, stale, progress }: { summary: EnsembleSummary | null; waning: boolean; stale: boolean; progress: string | null }) => {
+/** How the outbreaks turned out: how many took off, then the range each outcome falls in over those that did. */
+const Outcomes = ({ summary, waning }: { summary: EnsembleSummary | null; waning: boolean }) => {
     const t = useTranslations("simulator.runs");
     const format = useFormatter();
     const percent = (value: number) => format.number(value, PERCENT_FORMAT);
     const count = (value: number) => format.number(Math.round(value));
-    const major = summary?.major;
+    /** "94–145", "92–93%", or just "92%" when both ends read the same. */
+    const range = (spread: Spread | undefined, show: (value: number) => string) => {
+        if (!spread) return "–";
+        const [low, high] = [show(spread.low), show(spread.high)];
+        return low === high ? high : `${low.replace(/%$/, "")}–${high}`;
+    };
+    const major = summary?.major ?? undefined;
     const years = ENSEMBLE_YEARS;
+    const ofRuns = (part: number | undefined) => (summary && part !== undefined ? t("ofRuns", { count: part, runs: summary.runs.length }) : "–");
     // Totals only cover the years they ran for, which matters once any were stopped.
     const stopped = summary !== null && summary.ongoing > 0;
-    const outcome = (label: string, spread: Spread | undefined, show: (value: number) => string) => ({
-        label,
-        value: spread ? show(spread.median) : "–",
-        range: spread ? t("range", { low: show(spread.low), high: show(spread.high) }) : "",
-    });
-    const rows = [
-        { label: t("fizzled"), value: summary ? percent(summary.fizzled) : "–", range: "" },
-        ...(waning || stopped ? [{ label: t("ongoing", { years }), value: summary ? percent(summary.ongoing) : "–", range: "" }] : []),
-        outcome(stopped ? t("everInfectedWithin", { years }) : t("everInfected"), major?.everInfected, percent),
-        outcome(t("peak"), major?.peak, percent),
-        outcome(t("peakDay"), major?.peakDay, count),
-        outcome(stopped ? t("deathsWithin", { years }) : t("deaths"), major?.deaths, count),
+    const rows: [label: string, value: string][] = [
+        [t("tookOff"), ofRuns(summary?.tookOff)],
+        ...(waning || stopped ? [[t("ongoing", { years }), ofRuns(summary?.ongoing)] as [string, string]] : []),
+        [stopped ? t("everInfectedWithin", { years }) : t("everInfected"), range(major?.everInfected, percent)],
+        [t("peak"), range(major?.peak, percent)],
+        [t("peakDay"), range(major?.peakDay, count)],
+        [stopped ? t("deathsWithin", { years }) : t("deaths"), range(major?.deaths, count)],
     ];
 
     return (
-        <div className={cx("w-full shrink-0 transition-opacity duration-200 sm:w-80", stale && "opacity-40")}>
-            <table aria-label={t("outcomes")} className="w-full text-sm">
-                <thead>
-                    <tr className="font-mono text-xs text-quaternary">
-                        <td>
-                            <span role="status">{progress}</span>
-                        </td>
-                        <th scope="col" className="pb-1 text-right font-normal">
-                            {t("median")}
+        <table aria-label={t("outcomes")} className="w-full shrink-0 self-start text-sm sm:w-72">
+            <tbody>
+                {rows.map(([label, value]) => (
+                    <tr key={label} className="border-b border-secondary last:border-0">
+                        <th scope="row" className="py-1 text-left font-normal text-secondary">
+                            {label}
                         </th>
-                        <th scope="col" className="w-[14ch] pb-1 text-right font-normal">
-                            {t("middle95")}
-                        </th>
+                        <td className="py-1 text-right font-mono whitespace-nowrap text-primary tabular-nums">{value}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    {rows.map((row) => (
-                        <tr key={row.label}>
-                            <th scope="row" className="py-0.75 text-left font-normal text-secondary">
-                                {row.label}
-                            </th>
-                            <td className="text-right font-mono text-primary tabular-nums">{row.value}</td>
-                            <td className="text-right font-mono text-xs text-quaternary tabular-nums">{row.range}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+                ))}
+            </tbody>
+        </table>
     );
 };
