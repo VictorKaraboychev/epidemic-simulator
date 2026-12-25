@@ -49,7 +49,7 @@ describe("simulation URL", () => {
         expect(setup).toEqual({ ...custom });
     });
 
-    it("writes only the preset, population, cases and seed for a disease preset", () => {
+    it("writes only the preset, population, people, cases and seed for a disease preset", () => {
         const { url } = roundTrip({
             ...custom,
             presetId: PathogenId.Measles,
@@ -59,9 +59,9 @@ describe("simulation URL", () => {
             indexCases: null,
             waning: false,
             vaccination: false,
-            people: 250,
+            people: 1000,
         });
-        expect([...url.searchParams.keys()].sort()).toEqual(["cases", "disease", "population", "seed"]);
+        expect([...url.searchParams.keys()].sort()).toEqual(["cases", "disease", "people", "population", "seed"]);
         expect(url.searchParams.get("disease")).toBe("measles");
     });
 
@@ -77,6 +77,10 @@ describe("simulation URL", () => {
         const { url } = roundTrip(custom);
         expect(url.searchParams.get("population")).toBe("adults");
         expect(url.searchParams.has("age")).toBe(false);
+    });
+
+    it("ignores a population size that isn't offered", () => {
+        expect(toSetup(parseUrlValues(SIMULATION_URL_SCHEMA, new URLSearchParams("people=250")))).toEqual({});
     });
 
     it("ignores unknown diseases and out-of-range values", () => {

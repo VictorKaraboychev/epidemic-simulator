@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { Group, type PathogenId } from "epidemic-engine/advanced";
 import { URL_CODECS, type UrlCodec, useUrlState, withUrlValues } from "@/hooks/use-url-state";
 import { MAX_SEED, MIN_SEED, VISIBLE_PATHOGENS } from "@/lib/epidemic/catalog";
-import { PARAMETERS, PARAMETER_KEYS, POPULATION, POPULATION_SIZES, type SimulationParams, type SimulationSetup } from "@/lib/epidemic/simulation-config";
+import { PARAMETERS, PARAMETER_KEYS, POPULATION_SIZES, type SimulationParams, type SimulationSetup } from "@/lib/epidemic/simulation-config";
 
 const CUSTOM = "custom";
 
@@ -89,7 +89,7 @@ export const toUrlValues = (setup: SimulationSetup): SimulationUrlValues => {
         auto: setup.autoRun ? undefined : false,
         waning: setup.waning || undefined,
         vaccination: setup.vaccination || undefined,
-        people: setup.people === POPULATION ? undefined : String(setup.people),
+        people: String(setup.people),
     };
     for (const key of PARAMETER_KEYS) {
         const parameter = PARAMETERS[key];
