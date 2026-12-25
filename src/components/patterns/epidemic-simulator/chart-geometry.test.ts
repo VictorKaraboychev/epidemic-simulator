@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandPath, chartPad, chartScales, dayAt, linePath, linePoints, niceTop, placeEndLabels } from "@/components/patterns/epidemic-simulator/chart-geometry";
+import { chartPad, chartScales, dayAt, linePath, linePoints, niceTop, placeEndLabels } from "@/components/patterns/epidemic-simulator/chart-geometry";
 
 const BOX = { width: 140, height: 120, pad: { top: 10, right: 20, bottom: 10, left: 20 } };
 
@@ -73,13 +73,6 @@ describe("dayAt", () => {
         expect(dayAt(70, 20, 100, 50, 50)).toBe(25);
         expect(dayAt(0, 20, 100, 50, 50)).toBe(0);
         expect(dayAt(120, 20, 100, 50, 10)).toBe(10);
-    });
-});
-
-describe("bandPath", () => {
-    it("runs along the top of the band and back along the bottom", () => {
-        const { x, y } = chartScales(BOX, 2, 250);
-        expect(bandPath([0, 125, 0], [250, 250, 250], 2, x, y)).toBe("M20.0,10.0L70.0,10.0L120.0,10.0L120.0,110.0L70.0,60.0L20.0,110.0Z");
     });
 });
 

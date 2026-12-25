@@ -31,6 +31,8 @@ const requestFor = (indexCases: number[] | null = null): { request: EnsembleRequ
 };
 
 const run = (infected: number[], everInfected: number, deaths = 0): EnsembleRun => ({
+    run: 0,
+    indexCases: [0],
     infected: Uint32Array.from(infected),
     everInfected,
     deaths,
@@ -88,33 +90,40 @@ describe("outbreaks that never die out", () => {
 });
 
 describe("summing them up", () => {
-    it("separates those that fizzled, and takes the median and ranges over the rest", () => {
+    it("separates those that took off, and gives each outcome's range over them", () => {
         const fizzled = [run([1, 0], 1), run([1, 1, 0], 2)];
         const major = Array.from({ length: 6 }, (_, k) => run([1, 10 * (k + 1), 5, 0], 100 * (k + 1), k));
         const summary = summarizeRuns([...fizzled, ...major], 1000);
-        expect(summary.runs).toBe(8);
-        expect(summary.fizzled).toBeCloseTo(0.25);
+        expect(summary.runs).toHaveLength(8);
+        expect(summary.tookOff).toBe(6);
         expect(summary.major!.everInfected.median).toBeCloseTo(0.35);
+        expect(summary.major!.peak.median).toBeCloseTo(0.035);
         expect(summary.major!.peakDay).toMatchObject({ median: 1, low: 1, high: 1 });
         expect(summary.major!.deaths.median).toBeCloseTo(2.5);
-        const { bands } = summary.major!;
-        // Day 1: 10, 20 … 60.
-        expect([bands.low50[1], bands.median[1], bands.high50[1]]).toEqual([22.5, 35, 47.5]);
-        expect(bands.low95[1]).toBeCloseTo(11.25);
-        expect(bands.high95[1]).toBeCloseTo(58.75);
-    });
-
-    it("counts an outbreak that's over as no one infected", () => {
-        const { bands } = summarizeRuns([run([5, 0], 50), run([5, 5, 5, 0], 50), run([5, 5, 5, 0], 50)], 100).major!;
-        expect([...bands.median]).toEqual([5, 5, 5, 0]);
-        expect(bands.low95[2]).toBeLessThan(1);
     });
 
     it("has no ranges when none took off", () => {
-        expect(summarizeRuns([run([1, 0], 1)], 1000)).toEqual({ runs: 1, fizzled: 1, ongoing: 0, major: null });
+        expect(summarizeRuns([run([1, 0], 1)], 1000)).toMatchObject({ tookOff: 0, ongoing: 0, major: null });
     });
 
     it("counts those still going when they were stopped", () => {
-        expect(summarizeRuns([run([5, 4], 50), run([5, 0], 50), run([5, 0], 50), run([1, 0], 1)], 1000).ongoing).toBeCloseTo(0.25);
+        expect(summarizeRuns([run([5, 4], 50), run([5, 0], 50), run([5, 0], 50), run([1, 0], 1)], 1000).ongoing).toBe(1);
+    });
+});
+
+describe("watching one of them", () => {
+    it("replays exactly that outbreak, a day at a time", () => {
+        const { engine, request } = requestFor();
+        const chosen = Array.from({ length: 6 }, (_, k) => runOutbreak(engine, request, k)).find((result) => result.everInfected > 100)!;
+        const { run: number, indexCases } = chosen;
+        const { params, beta, agePathogen } = request.start;
+        const viewer = new SimulationEngine();
+        viewer.configure(request.config);
+        let frame = viewer.start({ ...request.start, runKey: "k", run: number, indexCases, count: indexCases.length });
+        const infected = [frame.infected];
+        while (frame.infected > 0) infected.push((frame = viewer.step({ runKey: "k", params, beta, agePathogen, days: 1 })!).infected);
+        expect(infected).toEqual([...chosen.infected]);
+        expect(frame.everInfected).toBe(chosen.everInfected);
+        expect(frame.counts[request.deathsIn]).toBe(chosen.deaths);
     });
 });

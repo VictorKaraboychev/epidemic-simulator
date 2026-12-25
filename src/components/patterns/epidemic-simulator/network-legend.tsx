@@ -21,7 +21,8 @@ const Key = ({ series }: { series: Series }) =>
         <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: series.color }} />
     );
 
-/** The network's legend: every compartment of the model, initial infected, and superspreaders (space kept when off). */
+/** The network's legend: every compartment of the model, and superspreaders (space kept when off). The initial infected are
+ * labelled on the network itself. */
 export const NetworkLegend = ({ model, superspreaders, className }: { model: SeirdModel; superspreaders: boolean; className?: string }) => {
     const t = useTranslations("figure");
     return (
@@ -32,10 +33,6 @@ export const NetworkLegend = ({ model, superspreaders, className }: { model: Sei
                     {t(series.label)}
                 </li>
             ))}
-            <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2.5 rounded-full ring-[1.5px] ring-fg-primary" />
-                {t("initialInfected")}
-            </li>
             <li className={cx("flex items-center gap-1.5", !superspreaders && "invisible")} aria-hidden={!superspreaders}>
                 <span aria-hidden="true" className="size-2 rounded-full bg-sir-s ring-[1.5px] ring-sir-s/50 ring-offset-1 ring-offset-page" />
                 {t("superspreader")}

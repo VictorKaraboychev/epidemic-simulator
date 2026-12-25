@@ -17,7 +17,7 @@ import {
 import { effectivePopulation, networkKey, randomSeed } from "@/lib/epidemic/catalog";
 import type { Frame } from "@/lib/epidemic/engine";
 import { createEngineClient } from "@/lib/epidemic/engine-client";
-import type { EnsembleRequest } from "@/lib/epidemic/ensemble";
+import type { EnsembleRequest, EnsembleRun } from "@/lib/epidemic/ensemble";
 import { initialState, runInputs, runKeyOf, simulationReducer } from "@/lib/epidemic/machine";
 import {
     BEHIND_SHARE,
@@ -279,6 +279,8 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
             setPeople: (people: number) => dispatch({ type: "setPeople", people }),
             togglePlay: () => dispatch({ type: "togglePlay" }),
             reset: () => dispatch({ type: "reset" }),
+            /** Plays one of many outbreaks from the start. */
+            watchRun: ({ run, indexCases }: Pick<EnsembleRun, "run" | "indexCases">) => dispatch({ type: "watchRun", run, indexCases }),
             /** Starts the engine again after it failed. */
             retry: () => dispatch({ type: "retry" }),
             newNetwork: () => dispatch({ type: "newNetwork", seed: randomSeed() }),
@@ -319,7 +321,8 @@ export const useEpidemicSimulation = ({ layout, visible, startPaused, initialSet
               start: {
                   features,
                   seed: setup.seed,
-                  indexCases: setup.indexCases,
+                  // Not those of an outbreak being watched: each of the others draws its own.
+                  indexCases: state.casesPicked ? setup.indexCases : null,
                   count: setup.params.initialCases,
                   vaccinated,
                   params: runParams,

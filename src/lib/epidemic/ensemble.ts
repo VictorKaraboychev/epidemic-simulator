@@ -29,6 +29,9 @@ export interface EnsembleRequest {
 
 /** One outbreak, start to finish. */
 export interface EnsembleRun {
+    /** Its replay number and who started infected: enough to play it again (`watchRun`). */
+    run: number;
+    indexCases: number[];
     /** People carrying the infection each day, from day 0. */
     infected: Uint32Array;
     everInfected: number;
@@ -43,6 +46,8 @@ export const runOutbreak = (engine: SimulationEngine, { start, deathsIn }: Ensem
     const first = engine.start({ ...start, runKey: RUN_KEY, run, casesSeed: luckSeed(start.seed, run) ^ CASES_SALT });
     const last = engine.step({ runKey: RUN_KEY, params, beta, agePathogen, days: ENSEMBLE_DAYS })!;
     return {
+        run,
+        indexCases: first.indexCases,
         infected: Uint32Array.from([first.infected, ...last.days.map((day) => day.infected)]),
         everInfected: last.everInfected,
         deaths: last.counts[deathsIn],
@@ -50,64 +55,35 @@ export const runOutbreak = (engine: SimulationEngine, { start, deathsIn }: Ensem
     };
 };
 
-/** People infected on each day across the outbreaks: the median, and the middle 50% and 95%. */
-export interface Bands {
-    median: Float64Array;
-    low50: Float64Array;
-    high50: Float64Array;
-    low95: Float64Array;
-    high95: Float64Array;
-}
+/** The first day the most people were infected. */
+export const peakDayOf = ({ infected }: Pick<EnsembleRun, "infected">) => infected.reduce((peak, count, day) => (count > infected[peak] ? day : peak), 0);
+
+/** Whether an outbreak took off, rather than fizzling out among a few people. */
+export const tookOff = (run: Pick<EnsembleRun, "everInfected">, people: number) => run.everInfected >= MAJOR_OUTBREAK_SHARE * people;
 
 export interface EnsembleSummary {
-    /** How many outbreaks this covers, and the share that fizzled (infected under `MAJOR_OUTBREAK_SHARE` of people). */
-    runs: number;
-    fizzled: number;
-    /** The share still going after `ENSEMBLE_YEARS`, when they were stopped. */
+    /** The outbreaks it covers. */
+    runs: EnsembleRun[];
+    /** How many took off, and how many were still going after `ENSEMBLE_YEARS`, when they were stopped. */
+    tookOff: number;
     ongoing: number;
     /** Over those that took off; null if none did. */
-    major: { bands: Bands; everInfected: Spread; peak: Spread; peakDay: Spread; deaths: Spread } | null;
+    major: { everInfected: Spread; peak: Spread; peakDay: Spread; deaths: Spread } | null;
 }
-
-/** The value a share `q` of the way through sorted values, between the two nearest. */
-const quantile = (sorted: Float64Array, q: number) => {
-    const at = q * (sorted.length - 1);
-    const below = Math.floor(at);
-    return sorted[below] + (sorted[Math.min(sorted.length - 1, below + 1)] - sorted[below]) * (at - below);
-};
-
-const bandsOf = (runs: EnsembleRun[]): Bands => {
-    const days = Math.max(...runs.map((run) => run.infected.length));
-    const empty = () => new Float64Array(days);
-    const bands: Bands = { median: empty(), low50: empty(), high50: empty(), low95: empty(), high95: empty() };
-    const today = new Float64Array(runs.length);
-    for (let day = 0; day < days; day++) {
-        // An outbreak that's over has no one infected.
-        for (let k = 0; k < runs.length; k++) today[k] = runs[k].infected[day] ?? 0;
-        today.sort();
-        bands.median[day] = quantile(today, 0.5);
-        bands.low50[day] = quantile(today, 0.25);
-        bands.high50[day] = quantile(today, 0.75);
-        bands.low95[day] = quantile(today, 0.025);
-        bands.high95[day] = quantile(today, 0.975);
-    }
-    return bands;
-};
 
 /** Sums up the outbreaks finished so far, on a network of `people`. */
 export const summarizeRuns = (runs: EnsembleRun[], people: number): EnsembleSummary => {
-    const major = runs.filter((run) => run.everInfected >= MAJOR_OUTBREAK_SHARE * people);
-    const peaks = major.map((run) => run.infected.reduce((peak, infected, day) => (infected > run.infected[peak] ? day : peak), 0));
+    const major = runs.filter((run) => tookOff(run, people));
+    const peakDays = major.map(peakDayOf);
     return {
-        runs: runs.length,
-        fizzled: runs.length ? 1 - major.length / runs.length : 0,
-        ongoing: runs.length ? runs.filter((run) => run.ongoing).length / runs.length : 0,
+        runs: [...runs],
+        tookOff: major.length,
+        ongoing: runs.filter((run) => run.ongoing).length,
         major: major.length
             ? {
-                  bands: bandsOf(major),
                   everInfected: spreadOf(major.map((run) => run.everInfected / people)),
-                  peak: spreadOf(major.map((run, k) => run.infected[peaks[k]] / people)),
-                  peakDay: spreadOf(peaks),
+                  peak: spreadOf(major.map((run, k) => run.infected[peakDays[k]] / people)),
+                  peakDay: spreadOf(peakDays),
                   deaths: spreadOf(major.map((run) => run.deaths)),
               }
             : null,
