@@ -21,7 +21,7 @@ interface EnsembleState {
 export const useEnsemble = (request: EnsembleRequest | null, enabled: boolean) => {
     const [state, setState] = useState<EnsembleState | null>(null);
     const key = request ? JSON.stringify(request) : null;
-    const complete = state !== null && state.key === key && (state.failed || state.summary?.runs === ENSEMBLE_RUNS);
+    const complete = state !== null && state.key === key && (state.failed || state.summary?.runs.length === ENSEMBLE_RUNS);
 
     const start = useEffectEvent((forKey: string) => {
         const people = request!.config.population;
@@ -65,7 +65,7 @@ export const useEnsemble = (request: EnsembleRequest | null, enabled: boolean) =
         summary: (current ?? state)?.summary ?? null,
         /** True while showing the last settings' outbreaks. */
         stale: current === null && state !== null,
-        done: current?.summary?.runs ?? 0,
+        done: current?.summary?.runs.length ?? 0,
         failed: current?.failed ?? false,
     };
 };

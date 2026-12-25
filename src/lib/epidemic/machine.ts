@@ -45,6 +45,8 @@ export interface SimulationState {
     restarts: number;
     network: NetworkInfo | null;
     run: { frame: Frame; history: History } | null;
+    /** The initial infected were picked by hand (or came with a link), not drawn for an outbreak being watched. */
+    casesPicked: boolean;
     /** The engine stopped working (it couldn't load, or crashed): nothing runs until a retry builds the network again. */
     failed: boolean;
     /** How many times the visitor has retried after a failure. */
@@ -65,6 +67,7 @@ export type SimulationAction =
     | { type: "newNetwork"; seed: number }
     | { type: "nextRun"; seed: number }
     | { type: "toggleIndexCase"; node: number }
+    | { type: "watchRun"; run: number; indexCases: number[] }
     | { type: "networkBuilt"; network: NetworkInfo }
     | { type: "runStarted"; frame: Frame }
     | { type: "dayStepped"; frame: Frame }
@@ -80,6 +83,7 @@ export const initialState = (setup: SimulationSetup, startPaused: boolean): Simu
     restarts: 0,
     network: null,
     run: null,
+    casesPicked: setup.indexCases !== null,
     failed: false,
     retries: 0,
 });
@@ -143,6 +147,12 @@ export const runInputs = (setup: SimulationSetup, network: Pick<NetworkInfo, "re
 const effectiveBeta = (setup: SimulationSetup, network: NetworkInfo | null) => runInputs(setup, network).beta;
 
 export const simulationReducer = (state: SimulationState, action: SimulationAction): SimulationState => {
+    const next = reduce(state, action);
+    // Anything that goes back to drawing the initial infected forgets the pick.
+    return next.casesPicked && next.setup.indexCases === null ? { ...next, casesPicked: false } : next;
+};
+
+const reduce = (state: SimulationState, action: SimulationAction): SimulationState => {
     const { setup } = state;
     const beta = () => effectiveBeta(setup, state.network);
     switch (action.type) {
@@ -214,7 +224,13 @@ export const simulationReducer = (state: SimulationState, action: SimulationActi
             const isIndex = frame.indexCases.includes(action.node);
             if (!isIndex && frame.indexCases.length >= PARAMETERS.initialCases.max) return state;
             const indexCases = isIndex ? frame.indexCases.filter((node) => node !== action.node) : [...frame.indexCases, action.node];
-            return toSetup(state, { ...setup, indexCases, params: { ...setup.params, initialCases: indexCases.length } });
+            return { ...toSetup(state, { ...setup, indexCases, params: { ...setup.params, initialCases: indexCases.length } }), casesPicked: true };
+        }
+        case "watchRun": {
+            // One of many outbreaks (see `ensemble.ts`), played from the start: the same luck and initial infected.
+            const { run, indexCases } = action;
+            const watched = { ...setup, run, indexCases, autoRun: false, params: { ...setup.params, initialCases: indexCases.length } };
+            return { ...toSetup(state, watched), restarts: state.restarts + 1, resume: true };
         }
         case "networkBuilt":
             return { ...state, network: action.network, failed: false };
